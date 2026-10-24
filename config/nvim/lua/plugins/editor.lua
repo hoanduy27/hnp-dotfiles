@@ -114,6 +114,10 @@ return {
       opts.terminal.win.keys = opts.terminal.win.keys or {}
       opts.terminal.win.keys.nav_j = { "<C-k>", term_nav("<c-k>", "j"), desc = "Go to Lower Window", expr = true, mode = "t" }
       opts.terminal.win.keys.nav_k = { "<C-j>", term_nav("<c-j>", "k"), desc = "Go to Upper Window", expr = true, mode = "t" }
+      -- ctrl+` hides the terminal (VS Code); ctrl+/ goes to the shell instead (see config/keymaps.lua)
+      opts.terminal.win.keys.hide_backtick = { "<C-`>", "hide", desc = "Hide Terminal", mode = "t" }
+      opts.terminal.win.keys.hide_slash = false
+      opts.terminal.win.keys.hide_underscore = false
     end,
   },
 
@@ -165,6 +169,48 @@ return {
       { "gpr", function() require("goto-preview").goto_preview_references() end, desc = "Peek References" },
       { "gP", function() require("goto-preview").close_all_win() end, desc = "Close All Peeks" },
     },
+  },
+
+  -- VS Code multi-cursor. ctrl+d stays half-page scroll, so "add next match" is ctrl+n (vim-visual-multi's key).
+  -- ctrl+alt+up/down is volume in sxhkd and ctrl+shift+up/down is kitty scrolling, so line cursors use alt+shift.
+  -- Type normally once cursors exist (i, a, c, dw, ...); esc clears them.
+  {
+    "jake-stewart/multicursor.nvim",
+    branch = "1.0",
+    event = "VeryLazy",
+    config = function()
+      local mc = require("multicursor-nvim")
+      mc.setup()
+      local set = vim.keymap.set
+
+      -- editor.action.addSelectionToNextFindMatch (word under cursor, or the visual selection)
+      set({ "n", "x" }, "<C-n>", function() mc.matchAddCursor(1) end, { desc = "Add Cursor at Next Match" })
+      -- editor.action.selectHighlights (ctrl+shift+l)
+      set({ "n", "x" }, "gA", mc.matchAllAddCursors, { desc = "Add Cursors at All Matches" })
+      -- editor.action.insertCursorAbove / Below
+      set({ "n", "x" }, "<A-S-Up>", function() mc.lineAddCursor(-1) end, { desc = "Add Cursor Above" })
+      set({ "n", "x" }, "<A-S-Down>", function() mc.lineAddCursor(1) end, { desc = "Add Cursor Below" })
+      -- a cursor on every line of a motion or selection: gaip = each line of the paragraph, V...ga = selected lines
+      set({ "n", "x" }, "ga", mc.addCursorOperator, { desc = "Add Cursor per Line" })
+      -- ctrl+click adds / removes a cursor (alt+click in VS Code)
+      set("n", "<C-LeftMouse>", mc.handleMouse)
+      set("n", "<C-LeftDrag>", mc.handleMouseDrag)
+      set("n", "<C-LeftRelease>", mc.handleMouseRelease)
+
+      -- only active while there are several cursors
+      mc.addKeymapLayer(function(layerSet)
+        layerSet({ "n", "x" }, "q", function() mc.matchSkipCursor(1) end, { desc = "Skip Match" })
+        layerSet({ "n", "x" }, "Q", mc.deleteCursor, { desc = "Remove Cursor" })
+        layerSet({ "n", "x" }, "<Left>", mc.prevCursor)
+        layerSet({ "n", "x" }, "<Right>", mc.nextCursor)
+        layerSet("n", "<Esc>", mc.clearCursors)
+      end)
+
+      local hl = vim.api.nvim_set_hl
+      hl(0, "MultiCursorCursor", { reverse = true })
+      hl(0, "MultiCursorVisual", { link = "Visual" })
+      hl(0, "MultiCursorMatchPreview", { link = "Search" })
+    end,
   },
 
   -- "files.autoSave": "afterDelay" (VS Code default delay = 1000ms)

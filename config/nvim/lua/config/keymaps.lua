@@ -8,8 +8,9 @@
 --                                  same in pickers, completion menu, terminals and lazygit)
 --   ctrl+shift+alt+k/j (resize) -> ctrl+up/down, ctrl+left/right (LazyVim default)
 --   ctrl+l (clear terminal)     -> works as-is in the built-in terminal (shell handles it)
---   ctrl+shift+p / ctrl+`       -> terminals can't send these reliably: use <leader>sC (commands)
---                                  and ctrl+/ (terminal)
+--   ctrl+shift+p                -> terminals can't send this reliably: use <leader>sC (commands)
+--   ctrl+` / ctrl+/             -> same keys (toggle terminal / toggle comment); needs kitty's keyboard
+--                                  protocol for ctrl+`, which Neovim turns on by itself in kitty
 
 local map = vim.keymap.set
 
@@ -26,6 +27,20 @@ map("n", "<C-p>", function() Snacks.picker.files() end, { desc = "Quick Open (fi
 map("n", "<F2>", function() return ":IncRename " .. vim.fn.expand("<cword>") end, { expr = true, desc = "Rename Symbol" })
 map("n", "<F12>", function() Snacks.picker.lsp_definitions() end, { desc = "Go to Definition" })
 map("n", "<C-b>", "<cmd>Neotree toggle<cr>", { desc = "Toggle Sidebar (file tree)" })
+
+-- workbench.action.terminal.toggleTerminal: ctrl+` instead of LazyVim's ctrl+/ (hiding it is in plugins/editor.lua)
+for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
+  pcall(vim.keymap.del, { "n", "t" }, lhs)
+end
+map("n", "<C-`>", function() Snacks.terminal.focus(nil, { cwd = LazyVim.root() }) end, { desc = "Toggle Terminal" })
+
+-- editor.action.commentLine: ctrl+/ toggles the line or selection (gcc / gc underneath).
+-- Terminals without kitty's keyboard protocol send ctrl+/ as ctrl+_, so map both.
+for _, lhs in ipairs({ "<C-/>", "<C-_>" }) do
+  map("n", lhs, "gcc", { remap = true, desc = "Toggle Comment" })
+  map("x", lhs, "gcgv", { remap = true, desc = "Toggle Comment" })
+  map("i", lhs, "<C-o>gcc", { remap = true, desc = "Toggle Comment" })
+end
 
 -- ctrl+backspace / ctrl+delete: delete word left / right while typing.
 -- ctrl+left/right already move by word in insert mode (built in).
