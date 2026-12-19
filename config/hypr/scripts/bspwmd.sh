@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# bspwm behaviours that need to react to events, driven by Hyprland's socket2:
+#   - sticky windows follow the monitor's focused desktop     (bspc node -g sticky)
+#   - monocle desktops keep the focused / new window maximized (bspc desktop -l monocle)
+#   - preselection belongs to the window it was made on; its ratio is applied
+#     to the window inserted there                            (bspc node -p / -o)
+#   - new windows never split a private window                (bspc node -g private)
+#   - pinned desktop "gimp" lives on the last monitor          (monitor-hotplug.sh)
+# Started once from hyprland.conf.
+source "$(dirname "$0")/bsp-lib.sh"
+exec 9>"$STATE/bspwmd.lock"; flock -n 9 || exit 0
+
+SOCK="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+prev_focus=""
+
+pin_gimp() {
+    last=$(hyprctl -j monitors | jq -r 'sort_by(.id) | last | .name')
+    hyprctl keyword workspace "name:gimp,monitor:$last,persistent:true" >/dev/null
+    dispatch moveworkspacetomonitor name:gimp "$last"
+}
+
+follow_sticky() {   # $1 = workspace id now active on its monitor
+    local ws="$1" mon
+    [ "$ws" -gt 0 ] 2>/dev/null || [ "${ws:0:1}" = "-" ] || return
+    mon=$(hyprctl -j workspaces | jq --argjson w "$ws" '.[] | select(.id == $w) | .monitorID')
+    [ -n "$mon" ] || return
+    clients | jq -r --argjson m "$mon" --argjson w "$ws" '
+        .[] | select(.monitor == $m and .workspace.id != $w and (.workspace.name | startswith("special:") | not)
+                     and any(.tags[]?; sub("\\*$"; "") == "sticky")) | .address' |
+    while read -r a; do dispatch movetoworkspacesilent "$ws,address:$a"; done
+}
+
+monocle_fix() {     # keep the focused window maximized on a monocle desktop
+    local a; a=$(active)
+    local ws; ws=$(jq '.workspace.id // empty' <<<"$a")
+    [ -n "$ws" ] && grep -qx "$ws" "$STATE/monocle" 2>/dev/null || return
+    [ "$(jq '.floating' <<<"$a")" = false ] && [ "$(jq '.fullscreen' <<<"$a")" = 0 ] && dispatch fullscreenstate 1 -1
+}
+
+on_focus() {        # $1 = new focused address
+    local a="$1" target
+    target=$(cat "$STATE/presel.addr" 2>/dev/null)
+    if [ -n "$target" ]; then
+        if [ "$a" = "$target" ]; then "$(dirname "$0")/presel.sh" reapply
+        else dispatch layoutmsg preselect x; fi
+    fi
+    monocle_fix
+    prev_focus="$a"
+}
+
+on_open() {         # $1 = new window address
+    local new="$1" target ratio dir opened_on="$prev_focus"
+    target=$(cat "$STATE/presel.addr" 2>/dev/null)
+    if [ -n "$target" ] && [ "$opened_on" = "$target" ]; then
+        ratio=$(cat "$STATE/presel.ratio" 2>/dev/null || echo 0.52); dir=$(cat "$STATE/presel.dir")
+        # dwindle's ratio sizes the first child: r/d -> old window is first, l/u -> new window is first
+        case "$dir" in r|d) r=$(awk -v x="$ratio" 'BEGIN{print 2*x}') ;; *) r=$(awk -v x="$ratio" 'BEGIN{print 2*(1-x)}') ;; esac
+        dispatch splitratio exact "$r"
+        rm -f "$STATE"/presel.*
+    elif [ -n "$opened_on" ] && has_tag "$opened_on" private; then
+        local ws pub
+        ws=$(clients | jq --arg a "$new" '.[] | select(.address == $a) | .workspace.id')
+        pub=$(ws_tiled "$ws" | jq -r --arg n "$new" '
+            [ .[] | select(.address != $n and (any(.tags[]?; sub("\\*$"; "") == "private") | not)) ]
+            | max_by(.size[0] * .size[1]) | .address // empty')
+        if [ -n "$pub" ]; then
+            hyprctl --batch "dispatch movetoworkspacesilent special:hnp-move,address:$new; dispatch focuswindow address:$pub; dispatch movetoworkspacesilent $ws,address:$new; dispatch focuswindow address:$new" >/dev/null
+        fi
+    fi
+    monocle_fix
+}
+
+pin_gimp
+socat -U - "UNIX-CONNECT:$SOCK" | while IFS= read -r line; do
+    ev=${line%%>>*}; data=${line#*>>}
+    case "$ev" in
+        activewindowv2) [ "$data" != "," ] && on_focus "0x${data#0x}" ;;
+        openwindow)     on_open "0x${data%%,*}" ;;
+        workspacev2)    follow_sticky "${data%%,*}"; monocle_fix ;;
+        monitoraddedv2|monitorremovedv2) pin_gimp ;;
+        closewindow)    a="0x$data"; for f in marked sticky; do
+                            [ -f "$STATE/$f" ] && { grep -vx "$a" "$STATE/$f" > "$STATE/$f.tmp"; mv -f "$STATE/$f.tmp" "$STATE/$f"; }
+                        done
+                        [ "$(cat "$STATE/presel.addr" 2>/dev/null)" = "$a" ] && rm -f "$STATE"/presel.* ;;
+    esac
+done

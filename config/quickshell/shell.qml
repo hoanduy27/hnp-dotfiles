@@ -1,11 +1,13 @@
 //@ pragma UseQApplication
+//@ pragma IconTheme Yaru-dark
 import QtQuick
 import Quickshell
 import qs.bar
 import qs.popups
 
 // hnp-dotfiles — Quickshell port of the polybar setup (~/.config/polybar).
-// Per monitor: wallpaper + hdbar-left + hdbar-center + hdbar-bottom.
+// Per monitor: wallpaper + hdbar-left + hdbar-center + hdbar-bottom
+// (portrait: the config_vertical bars), plus the plank replacement dock.
 ShellRoot {
     Variants {
         model: Quickshell.screens
@@ -23,5 +25,15 @@ ShellRoot {
         model: Quickshell.screens
         BottomBar {}
     }
+    // portrait monitors (config_vertical)
+    Variants {
+        model: Quickshell.screens
+        VTopBar {}
+    }
+    Variants {
+        model: Quickshell.screens
+        VBottomBar {}
+    }
+    Dock {}
     MediaPopup {}
 }

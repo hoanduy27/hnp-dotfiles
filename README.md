@@ -23,6 +23,7 @@ The bspwm session stays installed and selectable in GDM.
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
 | `clipboard.sh` (xclip polling) | cliphist + rofi (`hypr/scripts/clipboard.sh`) |
 | `scpad` (xdo hide/show) | special workspace `scpad` (super + r) |
+| plank | `config/quickshell/Dock.qml` (same dock settings) |
 | `hyperwork-caps.sh` | per-device `kb_options = caps:super` |
 | xinput middle-click disable | `misc:middle_click_paste = false` |
 | rofi media popup + xdotool tick loop | native Quickshell popup (same 3×3 grid, live) |
@@ -66,25 +67,51 @@ Then log out and pick **Hyprland** in GDM.
 The steps from the Dell branch (`00`–`03`, `10`, `20`–`23`, `30`, `90`) are
 still here and run only when named, e.g. `./install.sh 10`.
 
-## Known differences from the bspwm session
+## bspwm behaviour on Hyprland
 
-Hyprland's dwindle layout has no bspwm node tree, so these sxhkd bindings
-have **no equivalent** (they are listed at the bottom of the keybind section):
-`super + y` (marked → preselection), `super + g` (swap with biggest),
-`super + {b,comma,period}` (focus brother/first/second),
-`super + ctrl + {m,x,z}` (marked/locked/private flags) and
-`super + ctrl + space` (cancel preselection).
+Hyprland has no bspwm node tree, flags or monocle layout, so those parts are
+emulated by `config/hypr/scripts`. All sxhkd bindings are bound:
 
-Approximations:
-- `super + m` (monocle) toggles maximize (`fullscreen, 1`).
-- `super + ctrl + {1-9}` sets the focused split's ratio, not a preselection ratio.
-- `super + o` focuses the previous window (`focuscurrentorlast`).
-- `super + {1-0}` focuses workspace *N* by id. bspwm's `^N` meant the Nth desktop in order.
-- `web` / `gimp` are persistent named workspaces. `web` is on eDP-1 and `gimp` is not tied to a monitor.
-- Portrait monitors get the landscape bar. `config_vertical` was not ported.
-- plank (X11-only dock) is not started.
-- `phone-desktop` uses xdotool and only works if scrcpy runs under XWayland.
-- `conky` runs with the same config, switched to Wayland output (`hypr/conky-wayland.lua`).
+| sxhkd | Emulation |
+|---|---|
+| `super + {1-0}` / `+ shift` (`^N`) | `ws-nth.sh`: Nth desktop in bspwm order (laptop panel first, pinned desktops and the trailing empty one included) |
+| `super + w` (`node -c`) | `node.sh close`: locked windows are not closed |
+| `super + ctrl + {m,x,y,z}`, `super + i` | `node.sh flag`: Hyprland window tags `marked` / `locked` / `sticky` / `private` |
+| `super + y` (marked → preselection) | `node.sh send-marked`: re-inserts the newest marked window at the preselected window |
+| `super + g` (swap with biggest) | `node.sh swap-biggest` |
+| `super + {b,comma,period}` (`@brother/@first/@second`) | `tree.py`: dwindle tree rebuilt from window geometry. `@first`/`@second` from a window do nothing, as in bspwm. |
+| `super + o` (older, history off) | `node.sh older`: walks Hyprland's focus history without recording the walk |
+| `super + {t,shift + t,s,f}` (`node -t`) | `node.sh state`: sets the state, does not toggle |
+| `super + ctrl + {h,j,k,l}`, `{1-9}`, `space` | `presel.sh`: dwindle preselection tied to the window it was made on. The ratio is applied to the inserted window. The same direction twice cancels. |
+| `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others |
+| `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: dynamic desktops with one empty trailing desktop |
+
+`bspwmd.sh` (started from `hyprland.conf`) handles the event-driven parts:
+- sticky windows follow their monitor's desktop;
+- monocle keeps new and focused windows maximized;
+- preselection is disarmed while focus is elsewhere;
+- new windows never split a private window;
+- `gimp` stays on the last monitor.
+
+Dwindle is set to split the focused window (`use_active_for_splits`), with the
+new window on the right or bottom (`force_split = 2`), like bspwm's
+`second_child` polarity.
+
+Other parts of the old session:
+- **plank** is X11-only, so `config/quickshell/Dock.qml` replaces it with the
+  same settings: eDP-1, top, centered, autohide, 48 px icons, transparent
+  theme, the plank launchers in plank's order plus running apps.
+- **Portrait monitors** get the `config_vertical` bars (`bar/VTopBar.qml`,
+  `bar/VBottomBar.qml`) with that file's module variants.
+- **`phone-desktop`** (in `~/.local/bin`, not in this repo) uses
+  `hyprctl sendshortcut` under Hyprland and xdotool under X11.
+- **conky** runs with the same config, switched to Wayland output.
+
+Where it can still differ:
+- `tree.py` reconstructs the tree from geometry. For three or more windows in
+  one row it assumes the split closest to the middle is the root.
+- Preselection has no on-screen preview area.
+- Dock right-click menus are not implemented.
 
 ---
 

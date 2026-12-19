@@ -62,9 +62,10 @@ PanelWindow {
     function appIcon() {
         if (!player) return "";
         const de = player.desktopEntry;
+        DesktopEntries.applications.values;
         const entry = de ? DesktopEntries.byId(de) : null;
         const name = entry && entry.icon ? entry.icon : (de || player.identity.toLowerCase());
-        return Quickshell.iconPath(name, true);
+        return name.startsWith("/") ? "file://" + name : Quickshell.iconPath(name, true);
     }
 
     // grid cells in row-major order; action "" = not selectable

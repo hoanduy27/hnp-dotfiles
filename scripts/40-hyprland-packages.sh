@@ -24,6 +24,7 @@ APT_PKGS=(
   qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts
   qml6-module-qtquick-controls qml6-module-qtquick-effects qml6-module-qtquick-shapes
   qml6-module-qtqml-workerscript qt6-wayland
+  qt6-image-formats-plugins kimageformat6-plugins   # webp + avif wallpapers (feh read them natively)
 )
 
 log "Installing ${#APT_PKGS[@]} packages (sudo required)..."

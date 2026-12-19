@@ -22,7 +22,7 @@ Singleton {
         running: true
         command: ["find", Theme.home + "/Pictures/Wallpapers", "-maxdepth", "1", "-type", "f",
                   "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png",
-                  "-o", "-iname", "*.webp", "-o", "-iname", "*.bmp", ")"]
+                  "-o", "-iname", "*.webp", "-o", "-iname", "*.bmp", "-o", "-iname", "*.avif", ")"]
         stdout: StdioCollector {
             onStreamFinished: {
                 root.files = text.split("\n").filter(s => s.length > 0);

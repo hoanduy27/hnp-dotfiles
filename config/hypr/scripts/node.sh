@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# bspwm `bspc node ...` commands from sxhkdrc, emulated on Hyprland.
+#   close                 bspc node -c   (locked windows are not closed)
+#   flag NAME             bspc node -g NAME   (marked | locked | sticky | private; toggles)
+#   state STATE           bspc node -t STATE  (sets, does not toggle: tiled pseudo_tiled floating fullscreen)
+#   swap-biggest          bspc node -s biggest.window
+#   send-marked           bspc node newest.marked.local -n newest.!automatic.local
+#   focus PATH            bspc node -f @PATH   (brother | first | second)
+#   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
+source "$(dirname "$0")/bsp-lib.sh"
+cmd="${1:-}"; arg="${2:-}"
+addr=$(active_addr)
+
+case "$cmd" in
+close)
+    [ -n "$addr" ] || exit 0
+    has_tag "$addr" locked && exit 0
+    dispatch killactive
+    ;;
+
+flag)
+    [ -n "$addr" ] || exit 0
+    dispatch tagwindow "$arg" "address:$addr"
+    if [ "$arg" = marked ]; then   # remember marking order for "newest.marked"
+        if has_tag "$addr" marked; then echo "$addr" >> "$STATE/marked"
+        else grep -vx "$addr" "$STATE/marked" > "$STATE/marked.tmp" 2>/dev/null; mv -f "$STATE/marked.tmp" "$STATE/marked"; fi
+    fi
+    if [ "$arg" = sticky ]; then   # sticky floating windows also stay above tiled ones
+        has_tag "$addr" sticky && echo "$addr" >> "$STATE/sticky" \
+            || { grep -vx "$addr" "$STATE/sticky" > "$STATE/sticky.tmp" 2>/dev/null; mv -f "$STATE/sticky.tmp" "$STATE/sticky"; }
+    fi
+    ;;
+
+state)
+    a=$(active); [ "$(jq -r '.address // empty' <<<"$a")" ] || exit 0
+    case "$arg" in
+        tiled)        dispatch settiled ;;
+        floating)     dispatch setfloating ;;
+        fullscreen)   [ "$(jq '.fullscreen' <<<"$a")" = 2 ] || dispatch fullscreenstate 2 -1 ;;
+        pseudo_tiled) [ "$(jq '.pseudo' <<<"$a")" = true ] || { dispatch settiled; dispatch pseudo; } ;;
+    esac
+    ;;
+
+swap-biggest)
+    [ -n "$addr" ] || exit 0
+    big=$(ws_tiled "$(active_ws)" | jq -r 'max_by(.size[0] * .size[1]) | .address // empty')
+    [ -n "$big" ] && [ "$big" != "$addr" ] && dispatch swapwindow "address:$big"
+    ;;
+
+send-marked)
+    ws=$(active_ws)
+    target=$(cat "$STATE/presel.addr" 2>/dev/null)
+    [ -n "$target" ] || exit 0                     # no manual preselection
+    on_ws=$(clients | jq -r --argjson w "$ws" '.[] | select(.workspace.id == $w) | .address')
+    marked=""
+    while read -r m; do grep -qx "$m" <<<"$on_ws" && marked=$m; done < <(cat "$STATE/marked" 2>/dev/null)
+    [ -n "$marked" ] && [ "$marked" != "$target" ] || exit 0
+    hyprctl --batch "dispatch focuswindow address:$target; dispatch movetoworkspacesilent special:hnp-move,address:$marked" >/dev/null
+    "$(dirname "$0")/presel.sh" reapply
+    hyprctl --batch "dispatch movetoworkspacesilent $ws,address:$marked; dispatch focuswindow address:$marked" >/dev/null
+    ;;
+
+focus)
+    exec "$(dirname "$0")/tree.py" "$arg"
+    ;;
+
+older)
+    # Walk back through focus history without recording the walk (bspwm -h off).
+    snap="$STATE/history.snap"; idx="$STATE/history.idx"
+    if [ -f "$snap" ] && [ "$addr" = "$(sed -n "$(( $(cat "$idx") + 1 ))p" "$snap")" ]; then
+        i=$(( $(cat "$idx") + 1 ))
+    else
+        clients | jq -r '[ .[] | select(.mapped and .focusHistoryID >= 0) ] | sort_by(.focusHistoryID) | .[].address' > "$snap"
+        i=1
+    fi
+    target=$(sed -n "$(( i + 1 ))p" "$snap")
+    [ -n "$target" ] || exit 0
+    echo "$i" > "$idx"
+    dispatch focuswindow "address:$target"
+    ;;
+
+*) echo "usage: $0 close|flag|state|swap-biggest|send-marked|focus|older" >&2; exit 1 ;;
+esac

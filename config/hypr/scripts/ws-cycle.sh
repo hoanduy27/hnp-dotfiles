@@ -11,7 +11,7 @@ set -euo pipefail
 dir="${1:-next}"
 
 mon=$(hyprctl -j activeworkspace | jq '.monitorID')
-cur=$(hyprctl -j activeworkspace | jq '.id')
+cur=$(hyprctl -j activeworkspace | jq -r 'if .id < 0 then "name:" + .name else (.id | tostring) end')
 ws=$(hyprctl -j workspaces)
 
 # Desktops on this monitor, in bar order: numbered ones ascending, then named
@@ -19,7 +19,7 @@ ws=$(hyprctl -j workspaces)
 mapfile -t ids < <(jq -r --argjson m "$mon" '
     [ .[] | select(.monitorID == $m and (.name | startswith("special:") | not)) ]
     | sort_by([(.id < 0), (if .id < 0 then -.id else .id end)])
-    | .[].id' <<<"$ws")
+    | .[] | (if .id < 0 then "name:" + .name else (.id | tostring) end)' <<<"$ws")
 
 # Is there already an empty, non-pinned desktop in the list?
 has_empty=$(jq -r --argjson m "$mon" '

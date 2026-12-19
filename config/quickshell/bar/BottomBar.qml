@@ -11,6 +11,7 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
+    visible: modelData.width >= modelData.height   // portrait monitors get VTopBar/VBottomBar
     color: "transparent"
     anchors { bottom: true; left: true }
     margins { left: Math.round(modelData.width * 0.35) }

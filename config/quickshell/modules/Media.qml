@@ -8,9 +8,11 @@ Module {
     id: root
     property real size: 9
     property string text: ""
+    property bool clicks: true        // config_vertical: cava has no click actions
+    property bool popupClick: true    // config_vertical: nowplaying has no middle click
     color: Theme.ignore
-    leftAction: () => Quickshell.execDetached(["playerctl", "play-pause"])
-    middleAction: () => Popups.media = !Popups.media
-    rightAction: () => Quickshell.execDetached(["playerctl", "next"])
+    leftAction: !clicks ? null : () => Quickshell.execDetached(["playerctl", "play-pause"])
+    middleAction: !(clicks && popupClick) ? null : () => Popups.media = !Popups.media
+    rightAction: !clicks ? null : () => Quickshell.execDetached(["playerctl", "next"])
     PolybarText { size: root.size; text: root.text }
 }
