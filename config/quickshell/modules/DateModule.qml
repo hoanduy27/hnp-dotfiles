@@ -1,0 +1,14 @@
+import QtQuick
+import Quickshell
+import qs
+
+// internal/date: "%b %d, %H:%M", black on white; click opens the yad calendar
+Module {
+    id: root
+    property real size: 9
+    color: Theme.white
+    padding: 2
+    leftAction: () => Quickshell.execDetached([Theme.scripts + "/calendar.sh", "--popup"])
+    SystemClock { id: clock; precision: SystemClock.Minutes }
+    BarText { size: root.size; color: Theme.black; text: Qt.formatDateTime(clock.date, "MMM dd, HH:mm") }
+}

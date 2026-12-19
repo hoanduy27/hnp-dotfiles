@@ -5,12 +5,16 @@
 #   ./install.sh 02 03      # run only selected steps
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib.sh"
 
-STEPS=(00-packages 01-fonts 02-eww 03-deploy 30-rofi-themes
+# This branch: Hyprland + Quickshell on the ThinkPad P15 Gen 1 (Ubuntu 26.04).
+STEPS=(40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy)
+# Steps from the Dell / bspwm + eww branch — only run when named explicitly.
+EXTRA=(00-packages 01-fonts 02-eww 03-deploy 30-rofi-themes
        10-zsh
-       20-neovim 21-nvim-tools 22-nvim-deploy 23-nvim-bootstrap)
+       20-neovim 21-nvim-tools 22-nvim-deploy 23-nvim-bootstrap
+       90-disable-internal-keyboard)
 # Optional steps — never run in "all" mode automatically; offered interactively
 # at the end, or runnable explicitly by name (e.g. ./install.sh 90).
-OPTIONAL=(90-disable-internal-keyboard)
+OPTIONAL=()   # 90-disable-internal-keyboard is Dell-only: see EXTRA
 
 run_step() {
     local s="$1"
@@ -21,19 +25,19 @@ run_step() {
 }
 
 resolve() {  # map "02" or "02-eww" to a full step name from STEPS+OPTIONAL
-    printf '%s\n' "${STEPS[@]}" "${OPTIONAL[@]}" | grep -E "^$1(-|$)" | head -1
+    printf '%s\n' "${STEPS[@]}" "${OPTIONAL[@]}" "${EXTRA[@]}" | grep -E "^$1(-|$)" | head -1
 }
 
 cat <<'BANNER'
-  hnp-dotfiles — bspwm + eww (Debian 13 / Dell Inspiron 5570)
-  Steps: 00-packages 01-fonts 02-eww 03-deploy | 10-zsh | 20..23 neovim
-  Optional: 90-disable-internal-keyboard (permanent, via GRUB i8042.nokbd)
+  hnp-dotfiles — Hyprland + Quickshell (Ubuntu 26.04 / ThinkPad P15 Gen 1)
+  Steps: 40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy
+  Extra (explicit only): 00..03 bspwm/eww | 10-zsh | 20..23 neovim | 30-rofi-themes
 BANNER
 
 if [ "$#" -gt 0 ]; then
     for s in "$@"; do
         match=$(resolve "$s")
-        [ -n "$match" ] || die "unknown step '$s' (have: ${STEPS[*]} ${OPTIONAL[*]})"
+        [ -n "$match" ] || die "unknown step '$s' (have: ${STEPS[*]} ${OPTIONAL[*]} ${EXTRA[*]})"
         run_step "$match"
     done
 else
@@ -47,5 +51,5 @@ else
 fi
 
 echo
-ok "Done. Log out and pick the 'bspwm' session, or reload: bspc wm -r"
-echo "   Start/refresh the bar manually with: ~/.config/eww/launch-eww.sh"
+ok "Done. Log out and pick the 'Hyprland' session in GDM (bspwm stays available)."
+echo "   Reload: super+alt+r (Hyprland), bar reload button or: qs kill; qs -d"
