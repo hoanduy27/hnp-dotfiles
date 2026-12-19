@@ -7,6 +7,7 @@
 #   swap DIR              bspc node -s DIR   (l | r | u | d)
 #   send-marked           bspc node newest.marked.local -n newest.!automatic.local
 #   focus PATH            bspc node -f @PATH   (brother | first | second)
+#   drag-start / dropped  super + mouse drag: the dropped window takes a new place in the tree
 #   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
 source "$(dirname "$0")/bsp-lib.sh"
 cmd="${1:-}"; arg="${2:-}"
@@ -54,6 +55,21 @@ swap-biggest)
     [ -n "$big" ] && [ "$big" != "$addr" ] && { dispatch swapwindow "address:$big"; log_swap "$addr" "$big"; }
     ;;
 
+drag-start)   # window under the cursor when super + button1 goes down
+    read -r cx cy < <(hyprctl -j cursorpos | jq -r '"\(.x) \(.y)"')
+    clients | jq -r --argjson x "$cx" --argjson y "$cy" '
+        [ .[] | select(.mapped and (.hidden | not) and .at[0] <= $x and $x < .at[0] + .size[0]
+                       and .at[1] <= $y and $y < .at[1] + .size[1]) ]
+        | sort_by(if .floating then 0 else 1 end) | .[0].address // empty' > "$STATE/drag.addr"
+    ;;
+
+dropped)      # button1 released: tree.py relinks the window next to where it landed
+    w=$(cat "$STATE/drag.addr" 2>/dev/null); rm -f "$STATE/drag.addr"
+    [ -n "$w" ] || exit 0
+    read -r cx cy < <(hyprctl -j cursorpos | jq -r '"\(.x) \(.y)"')
+    echo "$w $cx $cy" >> "$STATE/reinserted"
+    ;;
+
 swap)   # the window now at our old spot is the one we swapped with
     [ -n "$addr" ] || exit 0
     at=$(active | jq -c '.at')
@@ -95,5 +111,5 @@ older)
     dispatch focuswindow "address:$target"
     ;;
 
-*) echo "usage: $0 close|flag|state|swap-biggest|swap|send-marked|focus|older" >&2; exit 1 ;;
+*) echo "usage: $0 close|flag|state|swap-biggest|swap|drag-start|dropped|send-marked|focus|older" >&2; exit 1 ;;
 esac

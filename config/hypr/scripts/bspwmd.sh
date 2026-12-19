@@ -79,6 +79,7 @@ socat -U - "UNIX-CONNECT:$SOCK" | while IFS= read -r line; do
     case "$ev" in
         activewindowv2) [ "$data" != "," ] && on_focus "0x${data#0x}" ;;
         openwindow)     on_open "0x${data%%,*}" ;;
+        movewindowv2)   echo "0x${data%%,*} - -" >> "$STATE/reinserted" ;;   # to another desktop: new place in the tree
         workspacev2)    follow_sticky "${data%%,*}"; monocle_fix ;;
         monitoraddedv2|monitorremovedv2) pin_gimp ;;
         closewindow)    a="0x$data"; for f in marked sticky; do

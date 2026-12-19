@@ -117,10 +117,14 @@ Other parts of the old session:
   definition is the one bound here.
 
 Where it can still differ:
-- `tree.py` reads the split order from `bspwmd.sh`'s log to tell apart layouts
-  that look identical (three windows in a row). Windows moved with the mouse
-  (`super + drag`) or to another desktop are not tracked. If the log doesn't
-  fit what is on screen, it falls back to taking the cut closest to the middle.
+- `tree.py` follows the split order from `bspwmd.sh`'s log, including windows
+  dropped with `super + drag` (non-consuming `bindn`/`bindrn` next to the
+  `bindm`) and windows sent to another desktop (`movewindowv2`). A moved window
+  is relinked to the neighbour it fills a rectangle with. If two neighbours
+  qualify and the cursor can't separate them, the most recently focused one is
+  taken.
+- Everything here was checked with `--verify-config`, a headless Quickshell
+  load and a fake `hyprctl`; check it on the first real login.
 
 ---
 

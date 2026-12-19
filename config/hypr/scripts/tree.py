@@ -24,8 +24,11 @@ def hypr(*args):
     return json.loads(subprocess.run(["hyprctl", "-j", *args], capture_output=True, text=True).stdout or "null")
 
 
+STATE = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hnp-bspwm")
+
+
 def load_splits():
-    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hnp-bspwm", "splits")
+    path = os.path.join(STATE, "splits")
     try:
         with open(path) as f:
             return [tuple(l.split()[:2]) for l in f if len(l.split()) >= 2]
@@ -34,6 +37,54 @@ def load_splits():
 
 
 SPLITS = []
+
+
+def full_edge(a, b):
+    """b shares a whole edge with a, i.e. a and b together fill one rectangle (dwindle siblings)."""
+    (ax, ay), (aw, ah) = a["at"], a["size"]
+    (bx, by), (bw, bh) = b["at"], b["size"]
+    same_rows = abs(ay - by) <= TOL and abs(ah - bh) <= TOL
+    same_cols = abs(ax - bx) <= TOL and abs(aw - bw) <= TOL
+    return (same_rows and (abs(ax + aw - bx) <= TOL or abs(bx + bw - ax) <= TOL)) or \
+           (same_cols and (abs(ay + ah - by) <= TOL or abs(by + bh - ay) <= TOL))
+
+
+def relink_moved(state, wins):
+    """Windows re-inserted by a mouse drop or a desktop move (logged by node.sh / bspwmd.sh)
+    lose their old place in the tree and become the sibling of the window they landed on."""
+    path = os.path.join(state, "reinserted")
+    try:
+        with open(path) as f:
+            moved = [l.split() for l in f if l.strip()]
+    except OSError:
+        return
+    here = {w["address"]: w for w in wins}
+    keep = []
+    for m in moved:
+        addr = m[0]
+        w = here.get(addr)
+        if w is None:
+            keep.append(m)          # not on this desktop (or not tiled): resolve later
+            continue
+        cand = [o for o in wins if o is not w and full_edge(w, o)]
+        if len(cand) > 1 and len(m) == 3 and m[1] != "-":
+            cx, cy = int(m[1]), int(m[2])
+
+            def union_has(o):
+                x0 = min(w["at"][0], o["at"][0]); y0 = min(w["at"][1], o["at"][1])
+                x1 = max(w["at"][0] + w["size"][0], o["at"][0] + o["size"][0])
+                y1 = max(w["at"][1] + w["size"][1], o["at"][1] + o["size"][1])
+                return x0 <= cx <= x1 and y0 <= cy <= y1 and not (
+                    w["at"][0] <= cx <= w["at"][0] + w["size"][0] and w["at"][1] <= cy <= w["at"][1] + w["size"][1])
+            cand = [o for o in cand if union_has(o)] or cand
+        SPLITS[:] = [p for p in SPLITS if addr not in p]
+        if cand:
+            other = min(cand, key=lambda o: o.get("focusHistoryID", 1 << 30))
+            SPLITS.append((addr, other["address"]))
+    with open(os.path.join(state, "splits"), "w") as f:
+        f.writelines(f"{a} {b}\n" for a, b in SPLITS)
+    with open(path, "w") as f:
+        f.writelines(" ".join(m) + "\n" for m in keep)
 
 
 def build(wins):
@@ -88,6 +139,7 @@ def main():
     if len(wins) < 2:
         return
     SPLITS[:] = load_splits()
+    relink_moved(STATE, wins)
     tree = build(wins)
     if jump in ("first", "second"):
         return  # the focused node is a leaf: it has no children (bspwm fails silently)
