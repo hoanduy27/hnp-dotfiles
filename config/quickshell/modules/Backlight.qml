@@ -10,12 +10,15 @@ Module {
     color: Theme.ignore
     readonly property var ramp: ["󰃜", "󰃛", "󰃚", "󰃝", "󰃞", "󰃟", "󰃠"]
     readonly property int pct: Sys.brightnessPct
-    readonly property int filled: Math.round(pct * 4 / 100)
+    // polybar: bar-width 4 minus one cell for the (empty) bar-indicator; fill rounds half up;
+    // ramp index = floor(pct * 7 / 100), capped at the last icon
+    readonly property int cells: 3
+    readonly property int filled: Math.min(cells, Math.floor(pct * cells / 100 + 0.5))
     scrollUpAction: () => Quickshell.execDetached(["brightnessctl", "set", "+10%"])
     scrollDownAction: () => Quickshell.execDetached(["brightnessctl", "set", "10%-"])
     BarText {
         size: root.size
-        text: root.ramp[Math.min(6, Math.floor(root.pct * 7 / 101))] + " / "
-              + "󰌵".repeat(root.filled) + "󰌶".repeat(4 - root.filled)
+        text: root.ramp[Math.min(6, Math.floor(root.pct * 7 / 100))] + " / "
+              + "󰌵".repeat(root.filled) + "󰌶".repeat(root.cells - root.filled)
     }
 }

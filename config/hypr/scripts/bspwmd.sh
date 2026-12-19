@@ -6,12 +6,20 @@
 #     to the window inserted there                            (bspc node -p / -o)
 #   - new windows never split a private window                (bspc node -g private)
 #   - pinned desktop "gimp" lives on the last monitor          (monitor-hotplug.sh)
+#   - one empty desktop per monitor, creation order            (dynamic-desktops.sh -> desktops.sh)
 # Started once from hyprland.conf.
 source "$(dirname "$0")/bsp-lib.sh"
 exec 9>"$STATE/bspwmd.lock"; flock -n 9 || exit 0
 
 SOCK="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 prev_focus=""
+
+desktops() { "$(dirname "$0")/desktops.sh" reconcile; }
+history() {   # desktop focus history, for desktops.sh (bspwm's history_last_desktop)
+    local mon; mon=$(hyprctl -j activeworkspace | jq -r '.monitor')
+    { grep -vxF -- "$mon $1" "$STATE/desktop-history" 2>/dev/null | tail -n 50; echo "$mon $1"; } > "$STATE/desktop-history.tmp"
+    mv -f "$STATE/desktop-history.tmp" "$STATE/desktop-history"
+}
 
 pin_gimp() {
     last=$(hyprctl -j monitors | jq -r 'sort_by(.id) | last | .name')
@@ -33,7 +41,7 @@ follow_sticky() {   # $1 = workspace id now active on its monitor
 monocle_fix() {     # keep the focused window maximized on a monocle desktop
     local a; a=$(active)
     local ws; ws=$(jq '.workspace.id // empty' <<<"$a")
-    [ -n "$ws" ] && grep -qx "$ws" "$STATE/monocle" 2>/dev/null || return
+    [ -n "$ws" ] && grep -qxF -- "$ws" "$STATE/monocle" 2>/dev/null || return
     [ "$(jq '.floating' <<<"$a")" = false ] && [ "$(jq '.fullscreen' <<<"$a")" = 0 ] && dispatch fullscreenstate 1 -1
 }
 
@@ -74,17 +82,21 @@ on_open() {         # $1 = new window address
 }
 
 pin_gimp
-socat -U - "UNIX-CONNECT:$SOCK" | while IFS= read -r line; do
+"$(dirname "$0")/desktops.sh" reconcile
+socat -U - "UNIX-CONNECT:$SOCK" 9>&- |   # 9>&-: socat must not keep the daemon lock
+    while IFS= read -r line; do
     ev=${line%%>>*}; data=${line#*>>}
     case "$ev" in
         activewindowv2) [ "$data" != "," ] && on_focus "0x${data#0x}" ;;
-        openwindow)     on_open "0x${data%%,*}" ;;
-        movewindowv2)   echo "0x${data%%,*} - -" >> "$STATE/reinserted" ;;   # to another desktop: new place in the tree
-        workspacev2)    follow_sticky "${data%%,*}"; monocle_fix ;;
-        monitoraddedv2|monitorremovedv2) pin_gimp ;;
+        openwindow)     on_open "0x${data%%,*}"; desktops ;;
+        movewindowv2)   echo "0x${data%%,*} - -" >> "$STATE/reinserted"; desktops ;;   # to another desktop: new place in the tree
+        workspacev2)    follow_sticky "${data%%,*}"; monocle_fix; history "${data#*,}" ;;
+        monitoraddedv2|monitorremovedv2) pin_gimp; desktops ;;
+        createworkspacev2|destroyworkspacev2|moveworkspacev2) desktops ;;
         closewindow)    a="0x$data"; for f in marked sticky; do
-                            [ -f "$STATE/$f" ] && { grep -vx "$a" "$STATE/$f" > "$STATE/$f.tmp"; mv -f "$STATE/$f.tmp" "$STATE/$f"; }
+                            [ -f "$STATE/$f" ] && { grep -vxF -- "$a" "$STATE/$f" > "$STATE/$f.tmp"; mv -f "$STATE/$f.tmp" "$STATE/$f"; }
                         done
-                        [ "$(cat "$STATE/presel.addr" 2>/dev/null)" = "$a" ] && rm -f "$STATE"/presel.* ;;
+                        [ "$(cat "$STATE/presel.addr" 2>/dev/null)" = "$a" ] && rm -f "$STATE"/presel.*
+                        desktops ;;
     esac
 done

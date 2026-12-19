@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs
+import qs.bar
 
 // Replaces plank (X11-only) with its settings from dconf:
 // dock1 on eDP-1, position top, alignment center, hide-mode auto (autohide),
@@ -74,60 +75,63 @@ PanelWindow {
         return out;
     }
 
-    Item {
-        id: content
-        width: parent.width
-        height: parent.height
-        y: dock.shown ? 0 : -height
-        Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        HoverHandler { id: hoverDock; onHoveredChanged: if (!hovered) hideDelay.restart() }
+    // picom rounded (corner-radius 10) and faded (inactive-opacity 0.85) the plank window too
+    Rounded {
+        Item {
+            id: content
+            width: parent.width
+            height: parent.height
+            y: dock.shown ? 0 : -height
+            Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+            HoverHandler { id: hoverDock; onHoveredChanged: if (!hovered) hideDelay.restart() }
 
-        Row {
-            id: row
-            anchors.centerIn: parent
-            spacing: 6
-            Repeater {
-                model: dock.items
-                Item {
-                    id: item
-                    required property var modelData
-                    readonly property var entry: dock.entryFor(modelData.id)
-                    readonly property var wins: dock.windowsOf(modelData.id)
-                    width: dock.iconSize; height: dock.iconSize + 10
+            Row {
+                id: row
+                anchors.centerIn: parent
+                spacing: 6
+                Repeater {
+                    model: dock.items
+                    Item {
+                        id: item
+                        required property var modelData
+                        readonly property var entry: dock.entryFor(modelData.id)
+                        readonly property var wins: dock.windowsOf(modelData.id)
+                        width: dock.iconSize; height: dock.iconSize + 10
 
-                    Image {
-                        y: 8
-                        width: dock.iconSize; height: dock.iconSize
-                        sourceSize: Qt.size(dock.iconSize * 2, dock.iconSize * 2)
-                        source: dock.iconFor(item.entry, item.modelData.id)
-                        scale: mouse.containsMouse ? 1.08 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 120 } }
-                    }
-                    Row {   // running indicators (top edge, like plank at position top)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 1
-                        spacing: 3
-                        Repeater {
-                            model: Math.min(item.wins.length, 3)
-                            Rectangle { width: 5; height: 5; radius: 2.5; color: Theme.accent }
+                        Image {
+                            y: 8
+                            width: dock.iconSize; height: dock.iconSize
+                            sourceSize: Qt.size(dock.iconSize * 2, dock.iconSize * 2)
+                            source: dock.iconFor(item.entry, item.modelData.id)
+                            scale: mouse.containsMouse ? 1.08 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 120 } }
                         }
-                    }
-                    readonly property bool pinned: modelData.pinned
-
-                    MouseArea {
-                        id: mouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
-                        onClicked: (ev) => {
-                            if (ev.button === Qt.RightButton) { dock.menuFor = item; return; }
-                            const w = item.wins;
-                            if (ev.button === Qt.MiddleButton || w.length === 0) {
-                                if (item.entry) item.entry.execute();
-                                return;
+                        Row {   // running indicators (top edge, like plank at position top)
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 1
+                            spacing: 3
+                            Repeater {
+                                model: Math.min(item.wins.length, 3)
+                                Rectangle { width: 5; height: 5; radius: 2.5; color: Theme.accent }
                             }
-                            const i = w.findIndex(t => t.activated);
-                            w[(i + 1) % w.length].activate();
+                        }
+                        readonly property bool pinned: modelData.pinned
+
+                        MouseArea {
+                            id: mouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                            onClicked: (ev) => {
+                                if (ev.button === Qt.RightButton) { dock.menuFor = item; return; }
+                                const w = item.wins;
+                                if (ev.button === Qt.MiddleButton || w.length === 0) {
+                                    if (item.entry) item.entry.execute();
+                                    return;
+                                }
+                                const i = w.findIndex(t => t.activated);
+                                w[(i + 1) % w.length].activate();
+                            }
                         }
                     }
                 }

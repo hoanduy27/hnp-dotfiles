@@ -21,17 +21,19 @@ PanelWindow {
     // transparent space left of the modules must not swallow clicks
     mask: Region { item: modules }
 
-    Row {
-        id: modules
-        anchors.right: parent.right
-        height: parent.height
-        spacing: Theme.padUnit
-        Backlight {}
-        Wlan {}
-        Memory {}
-        Cpu {}
-        Filesystem {}
-        Battery {}
-        Power {}
+    Rounded {
+        Row {
+            id: modules
+            anchors.right: parent.right
+            height: parent.height
+            spacing: Theme.padUnit
+            Backlight {}
+            Wlan {}
+            Memory {}
+            Cpu {}
+            Filesystem {}
+            Battery {}
+            Power {}
+        }
     }
 }

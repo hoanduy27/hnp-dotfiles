@@ -10,6 +10,6 @@ Module {
     color: Theme.background
     padding: 1
     leftAction: () => vertical ? Quickshell.execDetached(["alacritty", "-e", "htop"]) : Theme.popupTerm(["htop"])
-    BarText { size: root.size; color: Theme.primary; text: "   " }
+    BarText { size: root.size; color: Theme.primary; text: "  \uefc5 " }   // polybar format-prefix
     BarText { size: root.size; text: Sys.memMB + " MiB" }
 }

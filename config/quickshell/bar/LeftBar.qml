@@ -12,23 +12,27 @@ PanelWindow {
     screen: modelData
     visible: modelData.width >= modelData.height   // portrait monitors get VTopBar/VBottomBar
     color: "transparent"
-    anchors { top: true; left: true }
-    margins { top: 1; left: Math.round(modelData.width * 0.05) }
-    implicitWidth: Math.round(modelData.width * 0.30)
+    // a corner anchor makes layer-shell ignore the exclusive zone: anchor the whole edge and
+    // size the bar with the right margin (same surface as before)
+    anchors { top: true; left: true; right: true }
+    margins { top: 1; left: Math.round(modelData.width * 0.05)
+              right: modelData.width - Math.round(modelData.width * 0.05) - Math.round(modelData.width * 0.30) }
     implicitHeight: 18
-    exclusiveZone: 18
+    exclusiveZone: 18                  // + top margin 1 = polybar strut 19
     WlrLayershell.namespace: "hnp-bar"
 
-    BarArea {}
-    Row {
-        height: parent.height
-        spacing: Theme.padUnit          // separator = " "
-        Notification {}
-        DateModule {}
-        IconButton { icon: "󰟪"; leftAction: () => Quickshell.execDetached(["code", Quickshell.shellDir]) }
-        IconButton { icon: "󰘗"; leftAction: () => Quickshell.reload(true) }
-        IconButton { icon: ""; leftAction: () => Wallpapers.random() }
-        Workspaces { screen: bar.modelData }
-        WindowTitle {}
+    Rounded {
+        BarArea {}
+        Row {
+            height: parent.height
+            spacing: Theme.padUnit          // separator = " "
+            Notification {}
+            DateModule {}
+            IconButton { icon: "󰟪"; leftAction: () => Quickshell.execDetached(["code", Quickshell.shellDir]) }
+            IconButton { icon: "󰘗"; leftAction: () => Quickshell.reload(true) }
+            IconButton { icon: "\uf03e"; leftAction: () => Wallpapers.random() }
+            Workspaces { screen: bar.modelData }
+            WindowTitle {}
+        }
     }
 }

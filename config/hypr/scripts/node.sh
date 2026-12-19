@@ -31,21 +31,46 @@ flag)
     dispatch tagwindow "$arg" "address:$addr"
     if [ "$arg" = marked ]; then   # remember marking order for "newest.marked"
         if has_tag "$addr" marked; then echo "$addr" >> "$STATE/marked"
-        else grep -vx "$addr" "$STATE/marked" > "$STATE/marked.tmp" 2>/dev/null; mv -f "$STATE/marked.tmp" "$STATE/marked"; fi
+        else grep -vxF -- "$addr" "$STATE/marked" > "$STATE/marked.tmp" 2>/dev/null; mv -f "$STATE/marked.tmp" "$STATE/marked"; fi
     fi
     if [ "$arg" = sticky ]; then   # sticky floating windows also stay above tiled ones
         has_tag "$addr" sticky && echo "$addr" >> "$STATE/sticky" \
-            || { grep -vx "$addr" "$STATE/sticky" > "$STATE/sticky.tmp" 2>/dev/null; mv -f "$STATE/sticky.tmp" "$STATE/sticky"; }
+            || { grep -vxF -- "$addr" "$STATE/sticky" > "$STATE/sticky.tmp" 2>/dev/null; mv -f "$STATE/sticky.tmp" "$STATE/sticky"; }
     fi
     ;;
 
 state)
     a=$(active); [ "$(jq -r '.address // empty' <<<"$a")" ] || exit 0
+    # bspwm states are exclusive: leaving fullscreen for another state drops it
+    # (back to the monocle maximize on a monocle desktop)
+    if [ "$arg" != fullscreen ] && [ "$(jq '.fullscreen' <<<"$a")" = 2 ]; then
+        if grep -qxF -- "$(jq -r '.workspace.id' <<<"$a")" "$STATE/monocle" 2>/dev/null; then
+            dispatch fullscreenstate 1 -1
+        else
+            dispatch fullscreenstate 0 -1
+        fi
+    fi
+    addr=$(jq -r '.address' <<<"$a"); floating=$(jq '.floating' <<<"$a")
     case "$arg" in
-        tiled)        dispatch settiled ;;
-        floating)     dispatch setfloating ;;
+        tiled|pseudo_tiled)
+            # back to the place in the tree it floated from (bspwm keeps floating windows there)
+            spot=$(grep "^$addr " "$STATE/floatspot" 2>/dev/null | tail -1)
+            sed -i "/^$addr /d" "$STATE/floatspot" 2>/dev/null
+            read -r _ sib dir ratio <<<"$spot"
+            if [ "$floating" = true ] && [ -n "$sib" ] && clients | jq -e --arg s "$sib" --argjson w "$(jq '.workspace.id' <<<"$a")" \
+                    '.[] | select(.address == $s and .workspace.id == $w and (.floating | not))' >/dev/null; then
+                hyprctl --batch "dispatch focuswindow address:$sib; dispatch layoutmsg preselect $dir; dispatch settiled address:$addr; dispatch focuswindow address:$sib; dispatch splitratio exact $ratio; dispatch focuswindow address:$addr" >/dev/null
+                echo "$addr $sib" >> "$STATE/splits"     # split log for tree.py, as on open
+            else
+                dispatch settiled
+            fi
+            ;;&
+        floating)
+            [ "$floating" = true ] || "$(dirname "$0")/tree.py" spot | sed "s/^/$addr /" >> "$STATE/floatspot"
+            dispatch setfloating ;;
         fullscreen)   [ "$(jq '.fullscreen' <<<"$a")" = 2 ] || dispatch fullscreenstate 2 -1 ;;
-        pseudo_tiled) [ "$(jq '.pseudo' <<<"$a")" = true ] || { dispatch settiled; dispatch pseudo; } ;;
+        pseudo_tiled) [ "$(jq '.pseudo' <<<"$a")" = true ] || dispatch pseudo ;;
+        tiled)        if [ "$(jq '.pseudo' <<<"$a")" = true ]; then dispatch pseudo; fi ;;
     esac
     ;;
 
@@ -85,11 +110,17 @@ send-marked)
     [ -n "$target" ] || exit 0                     # no manual preselection
     on_ws=$(clients | jq -r --argjson w "$ws" '.[] | select(.workspace.id == $w) | .address')
     marked=""
-    while read -r m; do grep -qx "$m" <<<"$on_ws" && marked=$m; done < <(cat "$STATE/marked" 2>/dev/null)
+    while read -r m; do grep -qxF -- "$m" <<<"$on_ws" && marked=$m; done < <(cat "$STATE/marked" 2>/dev/null)
     [ -n "$marked" ] && [ "$marked" != "$target" ] || exit 0
+    ratio=$(cat "$STATE/presel.ratio" 2>/dev/null || echo 0.52); dir=$(cat "$STATE/presel.dir")
+    # dwindle's ratio sizes the first child: r/d -> target is first, l/u -> marked is first
+    case "$dir" in r|d) r=$(awk -v x="$ratio" 'BEGIN{print 2*x}') ;; *) r=$(awk -v x="$ratio" 'BEGIN{print 2*(1-x)}') ;; esac
     hyprctl --batch "dispatch focuswindow address:$target; dispatch movetoworkspacesilent special:hnp-move,address:$marked" >/dev/null
     "$(dirname "$0")/presel.sh" reapply
-    hyprctl --batch "dispatch movetoworkspacesilent $ws,address:$marked; dispatch focuswindow address:$marked" >/dev/null
+    rm -f "$STATE"/presel.*                        # the preselection is used up
+    echo "$marked $target" >> "$STATE/splits"      # split log for tree.py, as on open
+    # bspc node -n leaves the focus where it was
+    hyprctl --batch "dispatch movetoworkspacesilent $ws,address:$marked; dispatch focuswindow address:$target; dispatch splitratio exact $r; dispatch focuswindow address:${addr:-$target}" >/dev/null
     ;;
 
 focus)

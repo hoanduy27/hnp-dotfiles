@@ -13,20 +13,24 @@ PanelWindow {
     screen: modelData
     visible: modelData.width >= modelData.height   // portrait monitors get VTopBar/VBottomBar
     color: "transparent"
-    anchors { bottom: true; left: true }
-    margins { left: Math.round(modelData.width * 0.35) }
-    implicitWidth: Math.round(modelData.width * 0.50)
+    // a corner anchor makes layer-shell ignore the exclusive zone: anchor the whole edge and
+    // size the bar with the right margin (same surface as before)
+    anchors { bottom: true; left: true; right: true }
+    margins { left: Math.round(modelData.width * 0.35)
+              right: modelData.width - Math.round(modelData.width * 0.35) - Math.round(modelData.width * 0.50) }
     implicitHeight: 15
-    exclusiveZone: 15
+    exclusiveZone: 16                  // polybar-hdbar-bottom _NET_WM_STRUT_PARTIAL bottom = 16
     WlrLayershell.namespace: "hnp-bar"
 
-    BarArea {}
-    Row {
-        height: parent.height
-        spacing: Theme.padUnit
-        Bluetooth {}
-        Volume {}
-        Media { padding: 3; text: Feeds.cava }
-        Media { padding: 1; text: Feeds.nowplaying }
+    Rounded {
+        BarArea {}
+        Row {
+            height: parent.height
+            spacing: Theme.padUnit
+            Bluetooth {}
+            Volume {}
+            Media { padding: 3; text: Feeds.cava }
+            Media { padding: 1; text: Feeds.nowplaying }
+        }
     }
 }

@@ -10,10 +10,14 @@ Module {
     property bool vertical: false
     color: Theme.background
     padding: 1
-    readonly property int filled: Math.round(Sys.cpuLoad * 4 / 100)
+    // polybar progressbar (src/drawtypes/progressbar.cpp): bar-load-width = 4 but a defined
+    // indicator takes one cell (m_width--), fill = round(load * width / 100); colours are read
+    // as a list foreground-0, -1, ... so only foreground-0 (#a3be8c) exists in this config
+    readonly property int cells: 3
+    readonly property int filled: Math.min(cells, Math.floor(Sys.cpuLoad * cells / 100 + 0.5))
     leftAction: () => vertical ? Quickshell.execDetached(["alacritty", "-e", "htop"]) : Theme.popupTerm(["htop"])
-    BarText { size: root.size; color: Theme.primary; text: " " }
+    BarText { size: root.size; color: Theme.primary; text: "\uf4bc " }   // polybar format-prefix
     BarText { size: root.size; text: Sys.cpuSum + "% " }
     BarText { size: root.size; color: "#a3be8c"; text: "▰".repeat(root.filled) }
-    BarText { size: root.size; text: "▱".repeat(4 - root.filled) }
+    BarText { size: root.size; text: "▱".repeat(root.cells - root.filled) }
 }

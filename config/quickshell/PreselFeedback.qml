@@ -65,7 +65,9 @@ Scope {
             WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.namespace: "hnp-presel"
             mask: Region {}           // never takes input
-            Rectangle { anchors.fill: parent; color: "#f4d775" }
+            // bspwm's feedback is an X window: picom rounds it (corner-radius 10), makes it
+            // 85% opaque (inactive-opacity) and blurs behind it (layerrule hnp-presel-blur)
+            Rectangle { anchors.fill: parent; color: "#f4d775"; radius: 10; opacity: 0.85 }
         }
     }
 }

@@ -10,11 +10,13 @@ Module {
     property bool vertical: false
     padding: 2
     color: Audio.muted ? Theme.disabled : Theme.background
-    readonly property var ramp: ["󰕿 ppp", "󰕿 pp", "󰖀 p", "󰖀 mp", "󰕾 mf", "󰕾 󰀦f", "󰕾 󰀦ff", "󰕾 󰀦fff", "󰕾 󰀦󱐋fff"]
+    readonly property var ramp: ["󰕿 ppp", "󰕿 pp", "󰖀 p", "󰖀 mp", "󰕾 mf", "󰕾 󰀦f", "󰕾 󰀦ff", "󰕾 󰀦fff", "󰕾 󰀦󱐋fff\uf043"]
     // config_vertical: "󰽯<dB> <ramp>", 8 text-only steps, red from step 5, muted = "󰝟"
     readonly property var vramp: ["ppp", "pp", "p", "mp", "mf", "f", "󰀦ff", "󰀦fff"]
-    readonly property int level: vertical ? Math.min(7, Math.floor(Audio.percent * 8 / 153))
-                                          : Math.min(8, Math.floor(Audio.percent * 9 / 153))
+    // polybar ramps index the raw volume percent (use-ui-max only caps the scroll range):
+    // index = floor(percent * steps / 100), capped at the last step
+    readonly property int level: vertical ? Math.min(7, Math.floor(Audio.percent * 8 / 100))
+                                          : Math.min(8, Math.floor(Audio.percent * 9 / 100))
     readonly property string rampColor: vertical ? (level >= 5 ? "#df4545" : "")
                                       : level >= 6 ? "#df4545" : level >= 4 ? "#fffb00" : ""
     leftAction: () => Audio.toggleMute()

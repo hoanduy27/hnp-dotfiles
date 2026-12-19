@@ -11,7 +11,8 @@ Module {
     color: Theme.background
     padding: 2
     readonly property var ramp: ["󰤟", "󰤢", "󰤥", "󰤨"]
-    function trunc(s, n) { return s.length > n ? s.slice(0, n - 3) + "..." : s; }
+    // polybar %token:min:max:suffix%: cut to max characters, then append the suffix
+    function trunc(s, n) { return s.length > n ? s.slice(0, n) + "..." : s; }
     leftAction: vertical ? null : () => Theme.popupTerm(["sh", "-c", 'NEWT_COLORS="$(cat ~/.config/nmtui/palette)" nmtui connect'])
     rightAction: vertical ? () => Quickshell.execDetached([Theme.scripts + "/wifi.sh"]) : null
     PolybarText {

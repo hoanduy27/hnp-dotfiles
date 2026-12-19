@@ -14,6 +14,10 @@ Module {
         : cap <= 20 ? "low" : "discharging"
     readonly property var charging: ["󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋", "󰂅"]
     readonly property var ramp: ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
+    // polybar ramp::get_by_percentage_with_borders(cap, low-at 20, full-at 100):
+    // the ends get the first/last icon, the range between them spreads over the middle ones
+    readonly property int rampIndex: cap <= 20 ? 0 : cap >= 100 ? ramp.length - 1
+        : Math.min(ramp.length - 1, Math.floor((cap - 20) / 80 * (ramp.length - 2) + 1))
     property int frame: 0
     color: vertical ? Theme.background : mode === "full" || mode === "charging" ? Theme.success
          : mode === "low" ? Theme.urgent : Theme.background
@@ -28,6 +32,6 @@ Module {
         text: root.mode === "full" ? "󱈏"
             : root.mode === "charging" ? root.charging[root.frame] + " " + root.cap + "%"
             : root.mode === "low" ? "󱃌 " + root.cap + "%"
-            : root.ramp[Math.min(9, Math.floor(root.cap / 10))] + " " + root.cap + "%"
+            : root.ramp[root.rampIndex] + " " + root.cap + "%"
     }
 }

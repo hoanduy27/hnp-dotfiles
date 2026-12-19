@@ -16,7 +16,7 @@ The bspwm session stays installed and selectable in GDM.
 | sxhkd (`sxhkdrc`) | `bind` lines in `hyprland.conf` (same keys) |
 | picom (rounding, blur, opacity rules, slide animations) | Hyprland `decoration`, `animations`, opacity `windowrule`s |
 | polybar (`hdbar-left`, `hdbar-center`, `hdbar-bottom`) | Quickshell (`config/quickshell`) |
-| `dynamic-desktops.sh` (one empty trailing desktop) | `hypr/scripts/ws-cycle.sh` + workspace module |
+| `dynamic-desktops.sh` + `monitor-hotplug.sh` desktops | `hypr/scripts/desktops.sh` (creation order, one empty desktop per monitor) |
 | `monitor-hotplug.sh` (externals left of the laptop) | `monitor = , preferred, auto-left, 1` |
 | `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, cross-fade) |
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) |
@@ -31,7 +31,12 @@ The bspwm session stays installed and selectable in GDM.
 ### Bar
 
 Three windows per monitor, same geometry, colours (`#005550` teal, `#55555599`)
-and fonts (Tahoma + Ubuntu Nerd Font) as polybar:
+and fonts as polybar. polybar's `font-0/1/2` fallback chain (Tahoma → Ubuntu
+Nerd Font → Noto Sans CJK JP) is a fontconfig rule,
+`config/fontconfig/conf.d/60-hnp-bar-fallback.conf`, because QML fonts have one
+family. picom's treatment of the bars and the dock is kept: 10 px corners,
+0.85 opacity, background blur (Hyprland `layerrule`). The bars reserve
+19 px (top) and 16 px (bottom), bspwm's padding:
 
 | Window | Position | Modules |
 |---|---|---|
@@ -60,7 +65,7 @@ git checkout thinkpad-p15/ubuntu2604-hyprland-quickshell
 | 40 | `scripts/40-hyprland-packages.sh` | apt: hyprland, hyprlock, portals, grim/slurp/wl-clipboard/cliphist, bar tools, Quickshell build deps |
 | 41 | `scripts/41-quickshell.sh` | build Quickshell v0.3.2 from source → `/usr/local` |
 | 42 | `scripts/42-hyprland-gpu.sh` | udev symlinks `/dev/dri/{intel-igpu,nvidia-dgpu}` + `~/.config/hypr/gpu.conf` (`AQ_DRM_DEVICES`): render on Intel, NVIDIA only drives its own ports |
-| 43 | `scripts/43-hyprland-deploy.sh` | link `config/hypr/*` and `config/quickshell` into `~/.config` (bspwm/polybar configs untouched) |
+| 43 | `scripts/43-hyprland-deploy.sh` | link `config/hypr/*`, `config/quickshell` and the bar's fontconfig rule into `~/.config` (bspwm/polybar configs untouched) |
 
 Then log out and pick **Hyprland** in GDM.
 
@@ -74,24 +79,37 @@ emulated by `config/hypr/scripts`. All sxhkd bindings are bound:
 
 | sxhkd | Emulation |
 |---|---|
-| `super + {1-0}` / `+ shift` (`^N`) | `ws-nth.sh`: Nth desktop in bspwm order (laptop panel first, pinned desktops and the trailing empty one included) |
+| `super + {1-0}` / `+ shift` (`^N`) | `ws-nth.sh`: Nth desktop in `bspc query -D` order (monitors left to right, each monitor's desktops in creation order) |
 | `super + w` (`node -c`) | `node.sh close`: locked windows are not closed |
 | `super + ctrl + {m,x,y,z}`, `super + i` | `node.sh flag`: Hyprland window tags `marked` / `locked` / `sticky` / `private` |
 | `super + y` (marked → preselection) | `node.sh send-marked`: re-inserts the newest marked window at the preselected window |
 | `super + g` (swap with biggest) | `node.sh swap-biggest` |
 | `super + {b,comma,period}` (`@brother/@first/@second`) | `tree.py`: dwindle tree rebuilt from window geometry. `@first`/`@second` from a window do nothing, as in bspwm. |
 | `super + o` (older, history off) | `node.sh older`: walks Hyprland's focus history without recording the walk |
-| `super + {t,shift + t,s,f}` (`node -t`) | `node.sh state`: sets the state, does not toggle |
+| `super + {t,shift + t,s,f}` (`node -t`) | `node.sh state`: sets the state, does not toggle. The states are exclusive (tiled leaves fullscreen), and a window tiled again goes back to its old place in the tree, as bspwm keeps floating windows in it. |
+| `super + p` (`@parent -R 90`) | `tree.py rotate`: the whole parent subtree rotates, each split flipped and top/bottom halves swapped with ratio 1 − r |
+| `super + alt (+ shift) + {h,j,k,l}` (`node -z`) | `tree.py resize`: moves the named side's fence; nothing happens at a screen edge. Floating windows move that edge. |
+| `alt + (shift +) Tab` (`next/prev.local`) | `tree.py next/prev`: tree order (in-order leaves), wrapping; floating windows after the tiled ones |
 | `super + ctrl + {h,j,k,l}`, `{1-9}`, `space` | `presel.sh`: dwindle preselection tied to the window it was made on. The ratio is applied to the inserted window. The same direction twice cancels. |
 | `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others |
-| `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: dynamic desktops with one empty trailing desktop |
+| `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: previous/next desktop of the monitor, in creation order, wrapping |
+
+`desktops.sh` replaces `dynamic-desktops.sh` and the desktop part of
+`monitor-hotplug.sh`. Monitor i starts with desktop `i`; `web` is appended to
+the first monitor and `gimp` to the last. Each monitor keeps exactly one empty
+non-pinned desktop: a new one is appended as max + 1, extra empty ones are
+removed except the last, and focus goes to the monitor's most recent desktop,
+as bspwm's history does. The list is kept in `$XDG_RUNTIME_DIR/hnp-bspwm/desktops`
+because Hyprland has no desktop order and drops empty workspaces; the bar, `^N`
+and `[`/`]` all read it.
 
 `bspwmd.sh` (started from `hyprland.conf`) handles the event-driven parts:
 - sticky windows follow their monitor's desktop;
 - monocle keeps new and focused windows maximized;
 - preselection is disarmed while focus is elsewhere;
 - new windows never split a private window;
-- `gimp` stays on the last monitor.
+- `gimp` stays on the last monitor;
+- the desktop list is reconciled on every window and workspace event.
 
 Dwindle is set to split the focused window (`use_active_for_splits`), with the
 new window on the right or bottom (`force_split = 2`), like bspwm's
@@ -123,8 +141,26 @@ Where it can still differ:
   is relinked to the neighbour it fills a rectangle with. If two neighbours
   qualify and the cursor can't separate them, the most recently focused one is
   taken.
-- Everything here was checked with `--verify-config`, a headless Quickshell
-  load and a fake `hyprctl`; check it on the first real login.
+- A floating window whose tree sibling is a whole subtree comes back next to
+  that subtree's nearest window, since dwindle can only split a window. For the
+  same reason, a rotated split whose two halves are both split again stays as is.
+- Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
+  maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
+  `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated
+  values as one number, i.e. 0); monocle desktops drop the outer gap like
+  `gapless_monocle`.
+
+Testing: a nested session (labwc headless → Hyprland 0.53.3 → a `hyprctl output
+create headless` output), with keys sent through `zwp_virtual_keyboard_v1`. The
+bar was compared with polybar module by module. Window geometry was compared
+with bspwm to the pixel for one and two windows, preselection, monocle, rotation,
+resizing and the marked-window send. Desktop order and removal, and the keys in
+the table (focus/swap, flags, states, history walk, sticky, private) were
+checked against bspwm's source and behaviour too.
+Not exercised there: the dock, mouse drags, popups, portrait bars and a second
+monitor. Hyprland 0.53.3 crashes ("No pMonitor for new workspace") when its first
+real output appears only after startup; on hardware the outputs are there from
+the start.
 
 ---
 
