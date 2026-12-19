@@ -34,6 +34,7 @@ ShellRoot {
         model: Quickshell.screens
         VBottomBar {}
     }
+    PreselFeedback {}
     Dock {}
     MediaPopup {}
 }

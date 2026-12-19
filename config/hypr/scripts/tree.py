@@ -4,13 +4,16 @@
 Hyprland does not expose the dwindle tree over IPC, so it is rebuilt from the
 tiled windows' geometry: every dwindle split is a straight cut through the
 workspace, so the tree is recovered by recursively finding that cut. When
-several cuts are possible (three windows side by side) the one closest to the
-middle is taken, which is the root for the default split ratio.
+several cuts are possible (three windows side by side), bspwmd.sh's split log
+decides: a group's root cut is the one between the first window pair split
+inside it, since every later split happens on one side of it. Without a usable
+log entry the cut closest to the middle is taken (the root at default ratios).
 
 Like bspwm, focusing an internal node gives input focus to the most recently
 focused window inside it; @first/@second from a window (a leaf) do nothing.
 """
 import json
+import os
 import subprocess
 import sys
 
@@ -21,10 +24,22 @@ def hypr(*args):
     return json.loads(subprocess.run(["hyprctl", "-j", *args], capture_output=True, text=True).stdout or "null")
 
 
+def load_splits():
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "hnp-bspwm", "splits")
+    try:
+        with open(path) as f:
+            return [tuple(l.split()[:2]) for l in f if len(l.split()) >= 2]
+    except OSError:
+        return []
+
+
+SPLITS = []
+
+
 def build(wins):
     if len(wins) == 1:
         return wins[0]
-    best = None
+    cuts = []
     for axis in (0, 1):
         lo = min(w["at"][axis] for w in wins)
         hi = max(w["at"][axis] + w["size"][axis] for w in wins)
@@ -32,11 +47,18 @@ def build(wins):
             a = [w for w in wins if w["at"][axis] + w["size"][axis] <= cut + TOL]
             b = [w for w in wins if w["at"][axis] >= cut - TOL]
             if a and b and len(a) + len(b) == len(wins):
-                score = abs((cut - lo) / max(hi - lo, 1) - 0.5)
-                if best is None or score < best[0]:
-                    best = (score, a, b)
-    if best is None:  # overlapping (should not happen for tiled windows)
+                cuts.append((abs((cut - lo) / max(hi - lo, 1) - 0.5), a, b))
+    if not cuts:  # overlapping (should not happen for tiled windows)
         return {"children": [wins[0], build(wins[1:])]}
+    best = min(cuts, key=lambda c: c[0])
+    if len(cuts) > 1:
+        here = {w["address"] for w in wins}
+        pair = next((p for p in SPLITS if p[0] in here and p[1] in here), None)
+        if pair:
+            sep = [c for c in cuts if {w["address"] for w in c[1]} & set(pair) and {w["address"] for w in c[2]} & set(pair)
+                   and len({w["address"] for w in c[1]} & set(pair)) == 1]
+            if sep:
+                best = min(sep, key=lambda c: c[0])
     return {"children": [build(best[1]), build(best[2])]}
 
 
@@ -65,6 +87,7 @@ def main():
             and not c["floating"] and not c["hidden"]]
     if len(wins) < 2:
         return
+    SPLITS[:] = load_splits()
     tree = build(wins)
     if jump in ("first", "second"):
         return  # the focused node is a leaf: it has no children (bspwm fails silently)

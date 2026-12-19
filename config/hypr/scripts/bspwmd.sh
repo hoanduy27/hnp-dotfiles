@@ -50,6 +50,8 @@ on_focus() {        # $1 = new focused address
 
 on_open() {         # $1 = new window address
     local new="$1" target ratio dir opened_on="$prev_focus"
+    # split log for tree.py: the new window became the sibling of the window it split
+    [ -n "$opened_on" ] && { echo "$new $opened_on" >> "$STATE/splits"; tail -n 400 "$STATE/splits" > "$STATE/splits.tmp"; mv -f "$STATE/splits.tmp" "$STATE/splits"; }
     target=$(cat "$STATE/presel.addr" 2>/dev/null)
     if [ -n "$target" ] && [ "$opened_on" = "$target" ]; then
         ratio=$(cat "$STATE/presel.ratio" 2>/dev/null || echo 0.52); dir=$(cat "$STATE/presel.dir")
@@ -65,6 +67,7 @@ on_open() {         # $1 = new window address
             | max_by(.size[0] * .size[1]) | .address // empty')
         if [ -n "$pub" ]; then
             hyprctl --batch "dispatch movetoworkspacesilent special:hnp-move,address:$new; dispatch focuswindow address:$pub; dispatch movetoworkspacesilent $ws,address:$new; dispatch focuswindow address:$new" >/dev/null
+            sed -i "\$s/.*/$new $pub/" "$STATE/splits"
         fi
     fi
     monocle_fix

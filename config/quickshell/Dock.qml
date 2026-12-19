@@ -21,7 +21,7 @@ PanelWindow {
     WlrLayershell.namespace: "hnp-dock"
 
     readonly property int iconSize: 48
-    property bool shown: hoverDock.hovered || hoverEdge.hovered || hideDelay.running
+    property bool shown: hoverDock.hovered || hoverEdge.hovered || hideDelay.running || menuOpen
     property list<string> pinnedIds: []
 
     // hidden: only a 1 px strip at the top edge reacts to the pointer
@@ -32,7 +32,11 @@ PanelWindow {
     }
     Timer { id: hideDelay; interval: 400 }
 
+    property var menuFor: null      // item whose right-click menu is open
+    property bool menuOpen: menuFor !== null
+
     Process {   // plank launchers, in the dock's own order
+        id: launchers
         running: true
         command: ["sh", "-c", 'dir=~/.config/plank/dock1/launchers; ' +
             'order=$(gsettings get net.launchpad.plank.dock.settings:/net/launchpad/plank/docks/dock1/ dock-items 2>/dev/null | tr -d "[]\' " | tr , "\\n"); ' +
@@ -108,12 +112,15 @@ PanelWindow {
                             Rectangle { width: 5; height: 5; radius: 2.5; color: Theme.accent }
                         }
                     }
+                    readonly property bool pinned: modelData.pinned
+
                     MouseArea {
                         id: mouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                         onClicked: (ev) => {
+                            if (ev.button === Qt.RightButton) { dock.menuFor = item; return; }
                             const w = item.wins;
                             if (ev.button === Qt.MiddleButton || w.length === 0) {
                                 if (item.entry) item.entry.execute();
@@ -127,4 +134,80 @@ PanelWindow {
             }
         }
     }
+
+    // plank-style item menu: desktop actions, Keep in Dock, open windows, Close All
+    PopupWindow {
+        id: menu
+        visible: dock.menuOpen
+        grabFocus: true
+        anchor.item: dock.menuFor
+        anchor.edges: Edges.Bottom
+        anchor.gravity: Edges.Bottom
+        implicitWidth: 240
+        implicitHeight: col.implicitHeight + 8
+        color: "transparent"
+        onVisibleChanged: if (!visible) dock.menuFor = null
+
+        readonly property var it: dock.menuFor
+        readonly property var entries: {
+            const it = menu.it;
+            if (!it) return [];
+            const out = [];
+            for (const a of (it.entry ? it.entry.actions : []))
+                out.push({ text: a.name, run: () => a.execute() });
+            if (out.length) out.push({ sep: true });
+            out.push({ text: (it.pinned ? "✓ " : "    ") + "Keep in Dock",
+                       run: () => { Quickshell.execDetached([Theme.scripts + "/dock-pin.sh", it.pinned ? "unpin" : "pin", it.modelData.id]);
+                                    pinReload.restart(); } });
+            if (it.wins.length) {
+                out.push({ sep: true });
+                for (const w of it.wins) out.push({ text: w.title || it.modelData.id, run: () => w.activate() });
+                out.push({ sep: true });
+                out.push({ text: "Close All", run: () => it.wins.forEach(w => w.close()) });
+            }
+            return out;
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: "#ee1f2335"
+            border.color: "#414868"
+            Column {
+                id: col
+                x: 4; y: 4
+                width: parent.width - 8
+                Repeater {
+                    model: menu.entries
+                    Item {
+                        required property var modelData
+                        width: col.width
+                        height: modelData.sep ? 7 : 26
+                        Rectangle {
+                            visible: !!parent.modelData.sep
+                            anchors.centerIn: parent; width: parent.width - 8; height: 1; color: "#414868"
+                        }
+                        Rectangle {
+                            visible: !parent.modelData.sep
+                            anchors.fill: parent; radius: 4
+                            color: rowMouse.containsMouse ? Theme.accent : "transparent"
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: 8; width: parent.width - 16; elide: Text.ElideRight
+                                text: parent.parent.modelData.text || ""
+                                color: rowMouse.containsMouse ? "#1a1b26" : "#c0caf5"
+                                font.family: Theme.font; font.pointSize: 10
+                            }
+                            MouseArea {
+                                id: rowMouse
+                                anchors.fill: parent; hoverEnabled: true
+                                onClicked: { parent.parent.modelData.run(); dock.menuFor = null; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Timer { id: pinReload; interval: 300; onTriggered: launchers.running = true }
 }

@@ -4,12 +4,19 @@
 #   flag NAME             bspc node -g NAME   (marked | locked | sticky | private; toggles)
 #   state STATE           bspc node -t STATE  (sets, does not toggle: tiled pseudo_tiled floating fullscreen)
 #   swap-biggest          bspc node -s biggest.window
+#   swap DIR              bspc node -s DIR   (l | r | u | d)
 #   send-marked           bspc node newest.marked.local -n newest.!automatic.local
 #   focus PATH            bspc node -f @PATH   (brother | first | second)
 #   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
 source "$(dirname "$0")/bsp-lib.sh"
 cmd="${1:-}"; arg="${2:-}"
 addr=$(active_addr)
+
+# swapped windows trade places in the dwindle tree: mirror that in bspwmd's split log
+log_swap() {
+    [ -f "$STATE/splits" ] || return 0
+    sed -i "s/\b$1\b/@SWAP@/g; s/\b$2\b/$1/g; s/@SWAP@/$2/g" "$STATE/splits"
+}
 
 case "$cmd" in
 close)
@@ -44,7 +51,16 @@ state)
 swap-biggest)
     [ -n "$addr" ] || exit 0
     big=$(ws_tiled "$(active_ws)" | jq -r 'max_by(.size[0] * .size[1]) | .address // empty')
-    [ -n "$big" ] && [ "$big" != "$addr" ] && dispatch swapwindow "address:$big"
+    [ -n "$big" ] && [ "$big" != "$addr" ] && { dispatch swapwindow "address:$big"; log_swap "$addr" "$big"; }
+    ;;
+
+swap)   # the window now at our old spot is the one we swapped with
+    [ -n "$addr" ] || exit 0
+    at=$(active | jq -c '.at')
+    dispatch swapwindow "$arg"
+    other=$(clients | jq -r --arg a "$addr" --argjson at "$at" \
+        '.[] | select(.address != $a and .at == $at and (.floating | not)) | .address' | head -1)
+    [ -n "$other" ] && log_swap "$addr" "$other"
     ;;
 
 send-marked)
@@ -79,5 +95,5 @@ older)
     dispatch focuswindow "address:$target"
     ;;
 
-*) echo "usage: $0 close|flag|state|swap-biggest|send-marked|focus|older" >&2; exit 1 ;;
+*) echo "usage: $0 close|flag|state|swap-biggest|swap|send-marked|focus|older" >&2; exit 1 ;;
 esac

@@ -107,11 +107,20 @@ Other parts of the old session:
   `hyprctl sendshortcut` under Hyprland and xdotool under X11.
 - **conky** runs with the same config, switched to Wayland output.
 
+- **Preselection feedback** is drawn by `config/quickshell/PreselFeedback.qml`
+  in bspwm's default `presel_feedback_color` (#f4d775).
+- **Dock right-click** gives plank's item menu: the app's own actions, Keep in
+  Dock (writes plank's launcher files, so plank under X11 sees the same dock),
+  the open windows, Close All.
+- **Duplicate sxhkd keys** (`super + p`, `super + i` are each defined twice):
+  sxhkd keeps hotkeys in file order and runs the first match, so the first
+  definition is the one bound here.
+
 Where it can still differ:
-- `tree.py` reconstructs the tree from geometry. For three or more windows in
-  one row it assumes the split closest to the middle is the root.
-- Preselection has no on-screen preview area.
-- Dock right-click menus are not implemented.
+- `tree.py` reads the split order from `bspwmd.sh`'s log to tell apart layouts
+  that look identical (three windows in a row). Windows moved with the mouse
+  (`super + drag`) or to another desktop are not tracked. If the log doesn't
+  fit what is on screen, it falls back to taking the cut closest to the middle.
 
 ---
 

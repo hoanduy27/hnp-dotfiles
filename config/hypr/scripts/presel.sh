@@ -10,6 +10,13 @@
 source "$(dirname "$0")/bsp-lib.sh"
 
 arm() { dispatch layoutmsg preselect "$1"; }
+# presel.json is read by Quickshell (PreselFeedback.qml) to draw bspwm's presel feedback
+publish() {
+    jq -n --arg a "$(cat "$STATE/presel.addr")" --arg d "$(cat "$STATE/presel.dir")" \
+          --argjson r "$(cat "$STATE/presel.ratio" 2>/dev/null || echo 0.52)" \
+          '{address: $a, dir: $d, ratio: $r}' > "$STATE/presel.json.tmp"
+    mv -f "$STATE/presel.json.tmp" "$STATE/presel.json"
+}
 disarm() { dispatch layoutmsg preselect x; }   # any other letter resets dwindle's override
 
 case "$1" in
@@ -21,7 +28,7 @@ dir)
     fi
     echo "$addr" > "$STATE/presel.addr"; echo "$d" > "$STATE/presel.dir"
     [ -f "$STATE/presel.ratio" ] || echo 0.52 > "$STATE/presel.ratio"     # bspwmrc split_ratio
-    arm "$d"
+    arm "$d"; publish
     ;;
 ratio)
     addr=$(active_addr); [ -n "$addr" ] || exit 0
@@ -33,6 +40,7 @@ ratio)
         if [ "$w" -ge "$h" ]; then echo r; else echo d; fi > "$STATE/presel.dir"
         arm "$(cat "$STATE/presel.dir")"
     fi
+    publish
     ;;
 cancel)
     disarm; rm -f "$STATE"/presel.*
