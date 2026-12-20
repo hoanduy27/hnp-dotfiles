@@ -177,7 +177,8 @@ Where it can still differ:
   itself is relinked to the neighbour it fills a rectangle with.
 - Unplugging a monitor: bspwm (`remove_unplugged_monitors` off) keeps its
   desktops on a hidden monitor, so their windows can't be reached until it comes
-  back. Here they go to the focused monitor's first desktop instead.
+  back. Here they go to the focused monitor's first desktop instead, by choice:
+  the windows stay reachable.
 - Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
   maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
   `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated
