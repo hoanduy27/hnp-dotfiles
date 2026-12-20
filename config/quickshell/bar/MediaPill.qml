@@ -83,35 +83,12 @@ Scope {
         }
     }
 
-    // While the card is open (on any monitor), a click anywhere else closes it: a
-    // transparent layer over every monitor, with a hole where the pill is so the
-    // pill's own buttons keep working. The focus grab below does the same for
-    // Hyprland, but does not always catch a click (e.g. on another monitor).
-    PanelWindow {
-        id: catcher
+    // a click outside the card (or any other popup) closes it; the pill stays clickable
+    ClickCatcher {
         screen: scope.modelData
-        visible: Popups.media
-        color: "transparent"
-        anchors { top: true; bottom: true; left: true; right: true }
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Top
-        WlrLayershell.namespace: "hnp-media-catcher"
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region {
-            x: 0; y: 0; width: catcher.width; height: catcher.height
-            Region {
-                intersection: Intersection.Subtract
-                x: pill.visible ? catcher.width - scope.edge - pill.implicitWidth : 0
-                y: pill.visible ? 1 : 0
-                width: pill.visible ? pill.implicitWidth : 0
-                height: pill.visible ? pill.implicitHeight : 0
-            }
-        }
-        MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
-            onPressed: Popups.media = false
-        }
+        holes: pill.visible && Popups.media
+               ? [Qt.rect(width - scope.edge - pill.implicitWidth, 1, pill.implicitWidth, pill.implicitHeight)]
+               : []
     }
 
     PanelWindow {

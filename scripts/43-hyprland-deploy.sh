@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Step 43 — link the Hyprland + Quickshell configs into ~/.config.
-# Only touches ~/.config/hypr, ~/.config/quickshell and one fontconfig rule: the bspwm, sxhkd,
+# Only touches ~/.config/hypr, ~/.config/quickshell, one fontconfig rule and one
+# environment.d file: the bspwm, sxhkd,
 # polybar and picom configs used by the X11 session are left alone.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -21,6 +22,11 @@ link "$REPO_ROOT/config/quickshell" "$CFG/quickshell"
 # Quickshell bar; it only adds fallbacks to "Tahoma", so other apps are unaffected
 mkdir -p "$CFG/fontconfig/conf.d"
 link "$REPO_ROOT/config/fontconfig/conf.d/60-hnp-bar-fallback.conf" "$CFG/fontconfig/conf.d/60-hnp-bar-fallback.conf"
+
+# GDM's Wayland sessions never source ~/.profile: put ~/.cargo/bin (bluetui) and
+# ~/.local/bin back on the session PATH, as the X11 session had them
+mkdir -p "$CFG/environment.d"
+link "$REPO_ROOT/config/environment.d/999-hnp-path.conf" "$CFG/environment.d/999-hnp-path.conf"
 
 chmod +x "$REPO_ROOT"/config/hypr/scripts/*.sh "$REPO_ROOT"/config/quickshell/scripts/*.sh
 ok "deploy complete — log out and pick 'Hyprland' in GDM"

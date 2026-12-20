@@ -84,10 +84,18 @@ equalizer, `Title - Artist`, and previous / play-pause / next. Clicking the logo
 equalizer or title opens the details card under it (ctrl+alt+m opens it on the
 focused monitor): player name, cover, title and artist, position with a seek bar,
 loop / previous / play / next / shuffle, and the equalizer at the bottom. The
-cover and the title jump to the player's window. Esc or a click anywhere outside
-(any monitor; the click only closes the card) closes it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
+cover and the title jump to the player's window. Esc or a click outside closes
+it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
 player doesn't support are greyed out. Portrait monitors keep cava and
 nowplaying in their bottom bar (their top bar spans the whole width).
+
+**Click outside to close.** While the media card or one of the bar's window
+popups is open (the htop / bluetui / nmtui terminals, the yad calendar, the power
+menu), a click anywhere outside it, on any monitor, closes it
+(`popups/ClickCatcher.qml`: an invisible layer with a hole over each open popup).
+The click only closes: it does not also reach what is under it. The dock's
+right-click menu already closed this way. Under bspwm only the calendar did
+(`--close-on-unfocus`).
 
 IPC: `qs ipc call media toggle|open|close`, `qs ipc call wallpaper random`.
 
@@ -103,9 +111,15 @@ git checkout thinkpad-p15/ubuntu2604-hyprland-quickshell
 | 40 | `scripts/40-hyprland-packages.sh` | apt: hyprland, hyprlock, portals, grim/slurp/wl-clipboard/cliphist, bar tools, Quickshell build deps |
 | 41 | `scripts/41-quickshell.sh` | build Quickshell v0.3.2 from source → `/usr/local` |
 | 42 | `scripts/42-hyprland-gpu.sh` | udev symlinks `/dev/dri/{intel-igpu,nvidia-dgpu}` + `~/.config/hypr/gpu.conf` (`AQ_DRM_DEVICES`): render on Intel, NVIDIA only drives its own ports |
-| 43 | `scripts/43-hyprland-deploy.sh` | link `config/hypr/*`, `config/quickshell` and the bar's fontconfig rule into `~/.config` (bspwm/polybar configs untouched) |
+| 43 | `scripts/43-hyprland-deploy.sh` | link `config/hypr/*`, `config/quickshell`, the bar's fontconfig rule and `config/environment.d/999-hnp-path.conf` into `~/.config` (bspwm/polybar configs untouched) |
 
 Then log out and pick **Hyprland** in GDM.
+
+GDM starts Wayland sessions without sourcing `~/.profile`, so `~/.cargo/bin`
+(bluetui) and `~/.local/bin` were missing from the session PATH and the bluetooth
+module's click did nothing. `999-hnp-path.conf` adds them through systemd's
+`environment.d` (named to sort after `/etc/environment`, which resets PATH); it
+also applies to the GNOME session, where those directories are harmless.
 
 The steps from the Dell branch (`00`–`03`, `10`, `20`–`23`, `30`, `90`) are
 still here and run only when named, e.g. `./install.sh 10`.
