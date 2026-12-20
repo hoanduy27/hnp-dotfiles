@@ -36,7 +36,9 @@ ShellRoot {
     }
     PreselFeedback {}
     Dock {}
-    // GNOME-style window overview (tap super)
+    // Windows-style alt + tab switcher (focused monitor)
+    Switcher {}
+    // window overview (tap super, super + tab)
     Variants {
         model: Quickshell.screens
         Overview {}
