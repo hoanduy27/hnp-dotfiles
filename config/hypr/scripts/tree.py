@@ -173,14 +173,146 @@ def node_box(w):
             x1 + pad(abs(x1 + bd + go[1] - ax1) <= 1, 1), y1 + pad(abs(y1 + bd + go[2] - ay1) <= 1, 2))
 
 
+RATIOS = os.path.join(STATE, "ratios.json")   # exact ratios set by rebuild(), by split
+
+
+def split_key(node):
+    return "|".join(",".join(sorted(w["address"] for w in leaves(c))) for c in node["children"]) + f"/{node['axis']}"
+
+
 def hypr_ratio(node):
-    """Hyprland split ratio (0..2, size of the first half) of an internal node."""
+    """Hyprland split ratio (0..2, size of the first half) of an internal node.
+    Measured from pixels; the exact value rebuild() set is used when it agrees
+    within rounding, so repeated rebuilds do not drift."""
     axis = node["axis"]
     a, b = [node_box(w) for w in leaves(node["children"][0])], [node_box(w) for w in leaves(node["children"][1])]
     lo = min(bx[axis] for bx in a + b)
     hi = max(bx[axis + 2] for bx in a + b)
     cut = min(bx[axis] for bx in b)
-    return 2 * (cut - lo) / max(hi - lo, 1)
+    r = 2 * (cut - lo) / max(hi - lo, 1)
+    try:
+        with open(RATIOS) as f:
+            known = json.load(f).get(split_key(node))
+    except (OSError, ValueError):
+        known = None
+    if known is not None and abs(known - r) * (hi - lo) / 2 <= 1.5:
+        return known
+    nice = round(r / 2, 2) * 2   # bspwm ratios are mostly 2-decimal: 0.52, 1 - 0.52, presel 0.1..0.9
+    if abs(nice - r) * (hi - lo) / 2 <= 1:
+        return nice
+    return r
+
+
+def with_ratios(n):
+    """Annotate every split of a rebuilt tree with its current Hyprland ratio."""
+    if "address" not in n:
+        n["ratio"] = hypr_ratio(n)
+        for c in n["children"]:
+            with_ratios(c)
+    return n
+
+
+def leftmost(n):
+    return n if "address" in n else leftmost(n["children"][0])
+
+
+def rebuild(tree, ws, focus, pre=(), first_here=False):
+    """Make the desktop's dwindle tree exactly `tree` (splits with "axis" and "ratio").
+
+    Every binary tree can be grown top-down by splitting windows: a split is made by
+    inserting its second half's first window next to the window standing for the
+    whole split (its first window), on the right or below, then setting the ratio.
+    All windows but the first leave for a hidden workspace and come back in that
+    order, in one hyprctl batch. bspwmd.sh ignores the moves between the two events."""
+    keep_float_rects([w["address"] for w in leaves(tree)])
+    first = leftmost(tree)
+    ops = ["dispatch event hnp-rebuild-start", *pre]
+    ops += [f"dispatch movetoworkspacesilent special:hnp-move,address:{w['address']}"
+            for w in leaves(tree) if w is not first]
+    sel = str(ws["id"]) if ws["id"] > 0 else "name:" + ws["name"]
+    if first_here:   # the first window may be on another desktop (a drag across monitors)
+        ops.append(f"dispatch movetoworkspacesilent {sel},address:{first['address']}")
+    splits = []
+
+    def place(n, rep):
+        if "address" in n:
+            return
+        b = leftmost(n["children"][1])
+        n["ratio"] = round(min(max(n["ratio"], 0.1), 1.9), 4)   # what Hyprland gets, and what is remembered
+        ops.extend([f"dispatch focuswindow address:{rep['address']}",
+                    "dispatch layoutmsg preselect " + ("r" if n["axis"] == 0 else "d"),
+                    f"dispatch movetoworkspacesilent {sel},address:{b['address']}",
+                    f"dispatch focuswindow address:{rep['address']}",
+                    f"dispatch splitratio exact {n['ratio']}"])
+        splits.append((b["address"], rep["address"]))
+        place(n["children"][0], rep)
+        place(n["children"][1], b)
+
+    place(tree, first)
+    ops += [f"dispatch focuswindow address:{focus}", "dispatch event hnp-rebuild-end"]
+    subprocess.run(["hyprctl", "--batch", ";".join(ops)], capture_output=True)
+    ratios = {}
+
+    def remember(n):
+        if "address" not in n:
+            ratios[split_key(n)] = n["ratio"]
+            for c in n["children"]:
+                remember(c)
+
+    remember(tree)
+    try:
+        with open(RATIOS) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {}
+    mine0 = {w["address"] for w in leaves(tree)}
+    old = {k: v for k, v in old.items() if not set(k.split("/")[0].replace("|", ",").split(",")) & mine0}
+    with open(RATIOS, "w") as f:
+        json.dump({**old, **ratios}, f)
+    # the split log now describes this tree: drop these windows' old pairs, add the new ones
+    mine = {w["address"] for w in leaves(tree)}
+    keep = [p for p in load_splits() if p[0] not in mine and p[1] not in mine]
+    with open(os.path.join(STATE, "splits"), "w") as f:
+        f.writelines(f"{x} {y}\n" for x, y in keep + splits)
+
+
+FLOATRECT = os.path.join(STATE, "floatrect")   # bspwm floating_rectangle: "ADDR X Y W H"
+
+
+def float_rects():
+    try:
+        with open(FLOATRECT) as f:
+            return {l.split()[0]: l.split()[1:5] for l in f if len(l.split()) == 5}
+    except OSError:
+        return {}
+
+
+def keep_float_rects(addrs):
+    """Moving a window between workspaces makes Hyprland forget the size the app asked
+    for (its floating size becomes the tiled one). bspwm floats a window at that size,
+    centred on the monitor, until it is moved: read it now for windows that have no
+    floating rectangle yet, by floating them for a moment."""
+    known = float_rects()
+    todo = [a for a in addrs if a not in known]
+    if not todo:
+        return
+    subprocess.run(["hyprctl", "--batch", ";".join(["dispatch event hnp-rebuild-start"]
+                    + [f"dispatch setfloating address:{a}" for a in todo])], capture_output=True)
+    mons = {m["id"]: m for m in hypr("monitors")}
+    with open(FLOATRECT, "a") as f:
+        for c in hypr("clients"):
+            if c["address"] in todo:
+                m = mons.get(c["monitor"]) or next(iter(mons.values()))
+                w, h = c["size"]
+                f.write(f"{c['address']} {m['x'] + (m['width'] - w) // 2} {m['y'] + (m['height'] - h) // 2} {w} {h}\n")
+    subprocess.run(["hyprctl", "--batch", ";".join([f"dispatch settiled address:{a}" for a in todo]
+                    + ["dispatch event hnp-rebuild-end"])], capture_output=True)
+
+
+def can_rebuild(tree):
+    def ok(n):
+        return "address" in n or (n["axis"] is not None and all(ok(c) for c in n["children"]))
+    return ok(tree)
 
 
 FENCE = {"left": (0, 1), "right": (0, 0), "top": (1, 1), "bottom": (1, 0)}  # handle -> (axis, side of the node)
@@ -225,7 +357,13 @@ def resize(handle, dx, dy, active, clients):
     if fence is None:
         return
     w = proxy(fence["children"][0], axis) or proxy(fence["children"][1], axis)
-    if w is None:  # both sides split again along the axis: Hyprland cannot move this fence alone
+    if w is None:  # both halves split again along the axis: no window resizes this fence alone
+        tree = with_ratios(path[0])
+        bx = [node_box(l) for l in leaves(fence)]
+        span = max(b[axis + 2] for b in bx) - min(b[axis] for b in bx)
+        fence["ratio"] += 2 * (dx if axis == 0 else dy) / max(span, 1)
+        if can_rebuild(tree):
+            rebuild(tree, active["workspace"], a)
         return
     d = (dx, 0) if axis == 0 else (0, dy)
     subprocess.run(["hyprctl", "dispatch", "--", "resizewindowpixel", f"{d[0]} {d[1]},address:{w['address']}"],
@@ -233,39 +371,31 @@ def resize(handle, dx, dy, active, clients):
 
 
 def rotate(active, clients):
-    """bspc node @parent -R 90: rotate the focused window's parent subtree clockwise
-    (bspwm rotate_tree_rec: every split flips; a top/bottom split first swaps its
-    halves and takes ratio 1 - r). Hyprland only flips (togglesplit) or swaps
-    (swapsplit) the split right above a window, so each split is reached through one
-    of its own windows; a split whose two halves are both split again has none and
-    is left as it is."""
+    """bspc node @parent -R 90: rotate the focused window's parent subtree clockwise,
+    as bspwm's rotate_tree_rec: every split flips, and a top/bottom split first swaps
+    its halves and takes ratio 1 - r. The rotated tree is then rebuilt exactly."""
     ws = active["workspace"]["id"]
     wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"] and not c["hidden"]]
-    if len(wins) < 2 or active["floating"]:
+    if len(wins) < 2 or active["floating"] or any(c["fullscreen"] for c in wins):
         return
     relink_moved(STATE, wins)
-    path = find_path(build(wins), active["address"])
-    if not path:
+    tree = with_ratios(build(wins))
+    path = find_path(tree, active["address"])
+    if not path or not can_rebuild(tree):
         return
-    ops = []
 
-    def walk(n):
+    def rot(n):
         if "address" in n:
             return
-        leaf = next((c for c in n["children"] if "address" in c), None)
-        if leaf and n["axis"] is not None:
-            focus = f"dispatch focuswindow address:{leaf['address']}"
-            ops.append(focus)
-            if n["axis"] == 1:  # top/bottom: swap halves, ratio 1 - r (Hyprland ratios run 0..2)
-                r = hypr_ratio(n)
-                ops.extend(["dispatch layoutmsg swapsplit", f"dispatch splitratio exact {2 - r:.4f}"])
-            ops.append("dispatch layoutmsg togglesplit")
+        if n["axis"] == 1:
+            n["children"].reverse()
+            n["ratio"] = 2 - n["ratio"]   # Hyprland ratios run 0..2: 1 - r
+        n["axis"] = 1 - n["axis"]
         for c in n["children"]:
-            walk(c)
+            rot(c)
 
-    walk(path[-2])
-    ops.append(f"dispatch focuswindow address:{active['address']}")
-    subprocess.run(["hyprctl", "--batch", ";".join(ops)], capture_output=True)
+    rot(path[-2])
+    rebuild(tree, active["workspace"], active["address"])
 
 
 def spot(active, clients):
@@ -286,17 +416,201 @@ def spot(active, clients):
     cx, cy = (active["at"][i] + active["size"][i] / 2 for i in (0, 1))
     leaf = min(leaves(sib), key=lambda w: abs(w["at"][0] + w["size"][0] / 2 - cx) + abs(w["at"][1] + w["size"][1] / 2 - cy))
     d = ("l", "r") if axis == 0 else ("u", "d")
-    print(leaf["address"], d[idx], f"{hypr_ratio(parent):.4f}")
+    print(leaf["address"], d[idx], f"{hypr_ratio(parent):.4f}", ",".join(w["address"] for w in leaves(sib)))
+
+
+def retile(addr, side, ratio, group, active, clients):
+    """Tile a floating window again, back beside
+    the windows `group` it split before floating, on `side` with `ratio`: bspwm keeps
+    floating windows in the tree. Only when those windows still form one subtree."""
+    ws = active["workspace"]["id"]
+    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"]
+            and not c["hidden"] and c["address"] != addr]
+    me = next((c for c in clients if c["address"] == addr), None)
+    if not me or len(wins) < 2 or any(c["fullscreen"] for c in wins):
+        return
+    relink_moved(STATE, wins)
+    tree = with_ratios(build(wins))
+    want = set(group.split(","))
+
+    def find(n, up=None, i=None):
+        if {w["address"] for w in leaves(n)} == want:
+            return n, up, i
+        for j, c in enumerate(n.get("children", [])):
+            r = find(c, n, j)
+            if r:
+                return r
+        return None
+
+    hit = find(tree)
+    if not hit or not can_rebuild(tree):
+        return
+    node, up, i = hit
+    kids = [me, node] if side in ("l", "u") else [node, me]
+    split = {"children": kids, "axis": 0 if side in ("l", "r") else 1, "ratio": float(ratio)}
+    if up is None:
+        tree = split
+    else:
+        up["children"][i] = split
+    rebuild(tree, active["workspace"], addr, pre=[f"dispatch settiled address:{addr}"])
+    return True
+
+
+def snapshot(clients):
+    """The trees of the desktops shown on every monitor, taken when super goes down
+    (node.sh snapshot): a super + drag starts from them."""
+    out = []
+    for m in hypr("monitors"):
+        ws = m["activeWorkspace"]
+        wins = [c for c in clients if c["workspace"]["id"] == ws["id"] and c["mapped"]
+                and not c["floating"] and not c["hidden"]]
+        relink_moved(STATE, wins)
+        tree = with_ratios(build(wins)) if wins else None
+        focus = min(wins, key=lambda c: c["focusHistoryID"])["address"] if wins else None
+        out.append({"monitor": m["id"], "rect": [m["x"], m["y"], m["x"] + m["width"], m["y"] + m["height"]],
+                    "workspace": ws, "tree": tree, "focus": focus,
+                    "fullscreen": any(c["fullscreen"] for c in wins)})
+    print(json.dumps({"mons": out}))
+
+
+def layout(tree, mon):
+    """bspwm/dwindle node rectangles of a tree on its monitor: (x0, y0, x1, y1) per leaf."""
+    g = _geom()
+    ax0, ay0, ax1, ay1 = g["area"].get(mon, (0, 0, 1 << 30, 1 << 30))
+    go = g["out"]
+    boxes = {}
+
+    def go_(n, r):
+        if "address" in n:
+            boxes[n["address"]] = r
+            return
+        x0, y0, x1, y1 = r
+        if n["axis"] == 0:
+            cut = x0 + (x1 - x0) * n["ratio"] / 2
+            go_(n["children"][0], (x0, y0, cut, y1)); go_(n["children"][1], (cut, y0, x1, y1))
+        else:
+            cut = y0 + (y1 - y0) * n["ratio"] / 2
+            go_(n["children"][0], (x0, y0, x1, cut)); go_(n["children"][1], (x0, cut, x1, y1))
+
+    if tree:
+        go_(tree, (ax0 + go[3], ay0 + go[0], ax1 - go[1], ay1 - go[2]))
+    return boxes
+
+
+def detach(tree, addr):
+    """bspwm remove_node: the window's sibling takes the place of their parent."""
+    if tree is None or "address" in tree:
+        return None if tree and tree["address"] == addr else tree
+    path = find_path(tree, addr)
+    if not path:
+        return tree
+    parent, i = path[-2], path[-1]
+    sib = parent["children"][1 - i]
+    if len(path) == 2:
+        return sib
+    gp, j = path[-4], path[-3]
+    gp["children"][j] = sib
+    return tree
+
+
+def attach(tree, mon, focus, me):
+    """bspwm insert_node beside the desktop's focus: automatic_scheme longest_side,
+    initial_polarity second_child, split_ratio."""
+    if tree is None:
+        return me
+    boxes = layout(tree, mon)
+    if focus not in boxes:
+        focus = leftmost(tree)["address"]
+    box, path = boxes[focus], find_path(tree, focus)
+    leaf = next(w for w in leaves(tree) if w["address"] == focus)
+    ratio = float(hypr("getoption", "dwindle:default_split_ratio").get("float", 1.0))
+    split = {"children": [leaf, me], "axis": 0 if box[2] - box[0] > box[3] - box[1] else 1, "ratio": ratio}
+    if path == ():
+        return split
+    path[-2]["children"][path[-1]] = split
+    return tree
+
+
+def dropswap(addr, clients):
+    """bspwm move_client for a tiled window: while button 1 is held, the window swaps with
+    each tiled window the pointer goes over on its monitor; when the pointer reaches
+    another monitor, the window moves to the desktop shown there (beside its focus,
+    focus following) and goes on swapping there. Replayed on the trees from before the
+    drag over the recorded pointer path, then rebuilt."""
+    try:
+        with open(os.path.join(STATE, "drag.tree")) as f:
+            mons = {m["monitor"]: m for m in json.load(f)["mons"]}
+        with open(os.path.join(STATE, "drag.path")) as f:
+            lines = [l.split() for l in f]
+        path = [tuple(map(int, l)) for l in lines if len(l) == 2]   # recorded from the drag start
+    except (OSError, ValueError, KeyError):
+        return True
+    start = next((m for m in mons.values() if m["tree"] and addr in {w["address"] for w in leaves(m["tree"])}), None)
+    if start is None or not path:
+        return True
+    for m in mons.values():   # the snapshot must still describe the desktops (the dragged window aside)
+        now = {c["address"] for c in clients if c["workspace"]["id"] == m["workspace"]["id"] and c["mapped"]
+               and not c["floating"] and not c["hidden"]} - {addr}
+        want = {w["address"] for w in leaves(m["tree"])} - {addr} if m["tree"] else set()
+        if now != want:
+            return True   # out of date: keep Hyprland's drop
+    hist = {c["address"]: c["focusHistoryID"] for c in clients}
+    cur, touched = start["monitor"], [start["monitor"]]
+    me = next(w for w in leaves(start["tree"]) if w["address"] == addr)
+    for x, y in path:
+        pm = next((m for m in mons.values() if m["rect"][0] <= x < m["rect"][2] and m["rect"][1] <= y < m["rect"][3]), None)
+        if pm is None:
+            continue
+        if pm["monitor"] == cur:
+            boxes = layout(mons[cur]["tree"], cur)
+            hit = next((a for a, b in boxes.items() if b[0] + 2 <= x < b[2] - 2 and b[1] + 2 <= y < b[3] - 2), None)
+            if hit is None or hit == addr:
+                continue
+            for w in leaves(mons[cur]["tree"]):   # swap_nodes
+                if w["address"] == hit:
+                    w["address"] = addr
+                elif w["address"] == addr:
+                    w["address"] = hit
+            continue
+        if pm["fullscreen"]:
+            return False
+        old = mons[cur]
+        old["tree"] = detach(old["tree"], addr)
+        rest = [w["address"] for w in leaves(old["tree"])] if old["tree"] else []
+        old["focus"] = min(rest, key=lambda a: hist.get(a, 1 << 30)) if rest else None
+        pm["tree"] = attach(pm["tree"], pm["monitor"], pm["focus"], {"address": addr})
+        pm["focus"], cur = addr, pm["monitor"]
+        if cur not in touched:
+            touched.append(cur)
+    if cur == start["monitor"] and len(touched) == 1:
+        rebuild(start["tree"], next(c for c in clients if c["address"] == addr)["workspace"], addr)
+        return True
+    for mid in sorted(touched, key=lambda t: t == cur):   # the monitor focus ends on goes last
+        m = mons[mid]
+        if m["tree"] is None:
+            continue
+        if not can_rebuild(m["tree"]):
+            return False
+        rebuild(m["tree"], m["workspace"], addr if mid == cur else m["focus"], first_here=True)
+    return True
 
 
 def main():
     jump = sys.argv[1] if len(sys.argv) > 1 else ""
+    SPLITS[:] = load_splits()
+    if jump == "snapshot":
+        return snapshot(hypr("clients"))
+    if jump == "dropswap":
+        sys.exit(0 if dropswap(sys.argv[2], hypr("clients")) else 1)
     active = hypr("activewindow") or {}
     addr = active.get("address")
     if not addr:
         return
     clients = hypr("clients")
-    SPLITS[:] = load_splits()
+    if jump == "keep-float-rects":
+        return keep_float_rects(sys.argv[2:])
+    if jump == "retile":
+        sys.exit(0 if retile(*sys.argv[2:6], active, clients) else 1)
     if jump == "spot":
         return spot(active, clients)
     if jump == "rotate":
@@ -331,3 +645,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if len(sys.argv) > 1 and sys.argv[1] in ("rotate", "resize", "retile"):
+        # the layout changed: a super + drag that follows starts from the new tree
+        subprocess.run([os.path.abspath(__file__).replace("tree.py", "node.sh"), "snapshot"])

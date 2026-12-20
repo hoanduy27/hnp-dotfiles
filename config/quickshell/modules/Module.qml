@@ -42,7 +42,11 @@ Rectangle {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-        acceptedButtons: root.clickable ? (Qt.LeftButton | Qt.MiddleButton | Qt.RightButton) : Qt.NoButton
+        // only the buttons this module has actions for: polybar hands any other click
+        // to the bar's own click-left/right (show-apps.sh, alacritty)
+        acceptedButtons: (root.leftAction !== null ? Qt.LeftButton : 0)
+                       | (root.middleAction !== null ? Qt.MiddleButton : 0)
+                       | (root.rightAction !== null ? Qt.RightButton : 0)
         onClicked: (ev) => {
             const f = ev.button === Qt.LeftButton ? root.leftAction
                     : ev.button === Qt.MiddleButton ? root.middleAction : root.rightAction;

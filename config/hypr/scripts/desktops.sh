@@ -15,7 +15,10 @@
 # and the bar.
 #
 #   desktops.sh reconcile      sync with Hyprland and apply the dynamic-desktops rule
+#   desktops.sh hotplug [±MON] a monitor came or went: start the list over, as monitor-hotplug.sh
 #   desktops.sh list [MON]     names in bspwm order (whole session, or one monitor)
+#   desktops.sh focus NAME     focus a desktop (made on its monitor if Hyprland has none yet)
+#   desktops.sh monitor NAME   the monitor a desktop belongs to
 source "$(dirname "$0")/bsp-lib.sh"
 LIST="$STATE/desktops"
 HIST="$STATE/desktop-history"   # "MONITOR NAME" per desktop focus, newest last (bspwmd.sh)
@@ -43,6 +46,35 @@ seed() {    # monitor-hotplug.sh: monitor i gets desktop i, web on the first, gi
     for m in "${mons[@]}"; do echo "$m $i" >> "$LIST"; i=$((i + 1)); done
     echo "${mons[0]} web" >> "$LIST"
     echo "${mons[-1]} gimp" >> "$LIST"
+}
+
+hotplug() {   # monitor-hotplug.sh on a monitor change: the desktop list starts over
+    local ws keep=() batch=() name mon first
+    ws=$(hyprctl -j workspaces | jq -c '[ .[] | select(.name | startswith("special:") | not) ]')
+    seed
+    # desktops that survive by name go to their monitor
+    while read -r mon name; do
+        jq -e --arg n "$name" '.[] | select(.name == $n)' <<<"$ws" >/dev/null && \
+            batch+=("dispatch moveworkspacetomonitor $(sel "$name") $mon")
+    done < "$LIST"
+    # windows of desktops that are gone go to the focused monitor's first desktop
+    mon=$(hyprctl -j monitors | jq -r '.[] | select(.focused) | .name')
+    first=$(awk -v m="$mon" '$1 == m { print $2; exit }' "$LIST")
+    while read -r name; do
+        awk -v n="$name" '$2 == n { f = 1 } END { exit !f }' "$LIST" && continue
+        hyprctl -j clients | jq -r --arg n "$name" '.[] | select(.workspace.name == $n) | .address' |
+            while read -r a; do echo "dispatch movetoworkspacesilent $(sel "$first"),address:$a"; done
+    done < <(jq -r '.[] | select(.windows > 0) | .name' <<<"$ws") > "$STATE/hotplug.moves"
+    mapfile -t -O "${#batch[@]}" batch < "$STATE/hotplug.moves"; rm -f "$STATE/hotplug.moves"
+    # bspc monitor -d renames each monitor's first desktop, which stays the shown one
+    local focused; focused=$(hyprctl -j monitors | jq -r '.[] | select(.focused) | .name')
+    while read -r mon; do
+        batch+=("dispatch focusmonitor $mon" "dispatch workspace $(sel "$(awk -v m="$mon" '$1 == m { print $2; exit }' "$LIST")")"
+                "dispatch moveworkspacetomonitor $(sel "$(awk -v m="$mon" '$1 == m { print $2; exit }' "$LIST")") $mon")
+    done < <(hyprctl -j monitors | jq -r '.[].name')
+    batch+=("dispatch focusmonitor $focused")
+    local IFS=';'; hyprctl --batch "${batch[*]}" >/dev/null; unset IFS
+    reconcile
 }
 
 reconcile() {
@@ -102,17 +134,34 @@ reconcile() {
         fi
     done
 
-    # 3. every listed desktop opens on its monitor
-    while read -r mon name; do
-        is_pinned "$name" || batch+=("keyword workspace $(sel "$name"),monitor:$mon")
-    done < "$LIST"
-    local IFS=';'; hyprctl --batch "${batch[*]}" >/dev/null
+    # (no workspace monitor rules: Hyprland keeps the first monitor a rule ever named, so
+    #  desktops not created yet are made on their monitor by `desktops.sh focus` / node.sh)
+    if [ ${#batch[@]} -gt 0 ]; then local IFS=';'; hyprctl --batch "${batch[*]}" >/dev/null; fi
     unset IFS
     write_json
 }
 
 case "${1:-reconcile}" in
 reconcile) exec 8>"$STATE/desktops.lock"; flock 8; reconcile ;;
+hotplug)   # [+NAME|-NAME]: wait until Hyprland lists (or drops) the monitor the event named
+           for _ in $(seq 20); do
+               case "$2" in
+                   +*) hyprctl -j monitors | jq -e --arg m "${2#+}" '.[] | select(.name == $m)' >/dev/null && break ;;
+                   -*) hyprctl -j monitors | jq -e --arg m "${2#-}" '.[] | select(.name == $m)' >/dev/null || break ;;
+                   *)  break ;;
+               esac
+               sleep 0.1
+           done
+           exec 8>"$STATE/desktops.lock"; flock 8; hotplug ;;
+focus)     # focus a desktop; one Hyprland has not created yet is made on its own monitor
+           [ -s "$LIST" ] || reconcile
+           mon=$(awk -v n="$2" '$2 == n { print $1; exit }' "$LIST")
+           if [ -z "$mon" ] || hyprctl -j workspaces | jq -e --arg n "$2" '.[] | select(.name == $n)' >/dev/null; then
+               hyprctl dispatch workspace "$(sel "$2")" >/dev/null
+           else
+               hyprctl --batch "dispatch focusmonitor $mon; dispatch workspace $(sel "$2")" >/dev/null
+           fi ;;
+monitor)   awk -v n="$2" '$2 == n { print $1; exit }' "$LIST" ;;
 list)      [ -s "$LIST.json" ] || reconcile
            if [ -n "${2:-}" ]; then jq -r --arg m "$2" '.[] | select(.monitor == $m) | .name' "$LIST.json"
            else jq -r '.[].name' "$LIST.json"; fi ;;

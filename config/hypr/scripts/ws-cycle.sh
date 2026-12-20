@@ -12,4 +12,4 @@ for i in "${!list[@]}"; do [ "${list[$i]}" = "$cur" ] && idx=$i; done
 if [ "$dir" = prev ]; then idx=$(( (idx - 1 + n) % n )); else idx=$(( (idx + 1) % n )); fi
 t=${list[$idx]}
 [[ $t =~ ^[0-9]+$ ]] || t="name:$t"
-hyprctl dispatch workspace "$t" >/dev/null
+"$d/desktops.sh" focus "${list[$idx]}"

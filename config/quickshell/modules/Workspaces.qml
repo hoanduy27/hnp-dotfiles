@@ -36,7 +36,8 @@ Row {
         return out;
     }
     function focusDesktop(name) {
-        Hyprland.dispatch("workspace " + (/^[0-9]+$/.test(name) ? name : "name:" + name));
+        // desktops.sh makes a desktop Hyprland has not created yet on its own monitor
+        Quickshell.execDetached([Theme.hyprScripts + "/desktops.sh", "focus", name]);
     }
 
     Repeater {

@@ -22,16 +22,25 @@ PanelWindow {
     WlrLayershell.namespace: "hnp-dock"
 
     readonly property int iconSize: 48
-    property bool shown: hoverDock.hovered || hoverEdge.hovered || hideDelay.running || menuOpen
+    // plank unhide-delay=100: the edge must be held that long; hide-delay=200 after leaving
+    property bool shown: hoverDock.hovered || edgeHeld || hideDelay.running || menuOpen
+    property bool edgeHeld: false
     property list<string> pinnedIds: []
 
     // hidden: only a 1 px strip at the top edge reacts to the pointer
     mask: Region { item: dock.shown ? content : trigger }
     Item {
         id: trigger; width: parent.width; height: 1
-        HoverHandler { id: hoverEdge; onHoveredChanged: if (!hovered) hideDelay.restart() }
+        HoverHandler {
+            id: hoverEdge
+            onHoveredChanged: {
+                if (hovered) unhideDelay.restart();
+                else { unhideDelay.stop(); if (dock.edgeHeld) hideDelay.restart(); dock.edgeHeld = false; }
+            }
+        }
     }
-    Timer { id: hideDelay; interval: 400 }
+    Timer { id: unhideDelay; interval: 100; onTriggered: dock.edgeHeld = true }
+    Timer { id: hideDelay; interval: 200 }
 
     property var menuFor: null      // item whose right-click menu is open
     property bool menuOpen: menuFor !== null

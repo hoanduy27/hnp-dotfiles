@@ -10,7 +10,8 @@ mapfile -t list < <("$d/desktops.sh" list)
 t=${list[$((n - 1))]}
 [[ $t =~ ^[0-9]+$ ]] || t="name:$t"
 if [ "$mode" = focus ]; then
-    hyprctl dispatch workspace "$t" >/dev/null
+    "$d/desktops.sh" focus "${list[$((n - 1))]}"
 else
-    hyprctl dispatch movetoworkspacesilent "$t" >/dev/null
+    a=$(hyprctl -j activewindow | jq -r '.address // empty')
+    [ -n "$a" ] && "$d/node.sh" to-desktop "$a" "$t"     # beside that desktop's focused window
 fi

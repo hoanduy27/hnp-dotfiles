@@ -18,10 +18,11 @@ PanelWindow {
     implicitHeight: 18
     exclusionMode: ExclusionMode.Ignore   // hdbar-left already reserves the top edge
     WlrLayershell.namespace: "hnp-bar"
-    // transparent space left of the modules must not swallow clicks
-    mask: Region { item: modules }
+    // the whole bar takes input, transparent part included, as polybar's X11 window did:
+    // its empty part runs the bar actions (show-apps, alacritty, previous/next desktop)
 
     Rounded {
+        BarArea {}
         Row {
             id: modules
             anchors.right: parent.right

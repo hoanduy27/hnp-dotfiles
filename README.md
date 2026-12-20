@@ -108,12 +108,35 @@ and `[`/`]` all read it.
 - monocle keeps new and focused windows maximized;
 - preselection is disarmed while focus is elsewhere;
 - new windows never split a private window;
-- `gimp` stays on the last monitor;
-- the desktop list is reconciled on every window and workspace event.
+- the desktop list is reconciled on every window and workspace event;
+- a monitor coming or going starts the desktop list over, as `monitor-hotplug.sh`
+  does with `bspc monitor -d`: desktops that keep their name move to their
+  monitor, every monitor shows its first desktop, and windows of desktops that
+  are gone go to the focused monitor's first desktop.
 
 Dwindle is set to split the focused window (`use_active_for_splits`), with the
 new window on the right or bottom (`force_split = 2`), like bspwm's
 `second_child` polarity.
+
+Hyprland has no IPC for the dwindle tree, so `tree.py` reads it from window
+geometry and, where Hyprland's own operation differs from bspwm's, *rebuilds*
+it: every window but one leaves for a hidden workspace and comes back by
+preselection and exact split ratio, in one `hyprctl --batch` (`bspwmd.sh`
+ignores the events in between). Rotation, `node -z` on a fence without a
+neighbouring window, tiling a floating window back next to a whole subtree,
+`super + shift + N` and mouse drags all go through it, so the result is bspwm's
+tree, not dwindle's nearest equivalent.
+
+Mouse (bspwm `pointer_action1/3` with `super`):
+- **`super + drag`** on a tiled window swaps it with each tiled window the
+  pointer crosses (bspwm `move_client`); over another monitor it moves to the
+  desktop shown there, beside that desktop's focused window, and goes on
+  swapping there. The trees are taken when `super` goes down, the pointer path
+  is recorded from Hyprland's drag start, and the drop replays it.
+- **`super + right drag`** resizes; floating windows move and resize freely.
+- **Floating windows** keep bspwm's floating rectangle: the first time, the
+  size the app asked for, centred on its monitor; after that, where they floated
+  last.
 
 Other parts of the old session:
 - **plank** is X11-only, so `config/quickshell/Dock.qml` replaces it with the
@@ -121,6 +144,15 @@ Other parts of the old session:
   theme, the plank launchers in plank's order plus running apps.
 - **Portrait monitors** get the `config_vertical` bars (`bar/VTopBar.qml`,
   `bar/VBottomBar.qml`) with that file's module variants.
+- **Bar input** works as polybar's X11 windows: the whole bar takes the pointer,
+  its empty part runs the bar actions (left click show-apps, right click
+  alacritty, wheel previous/next desktop), and a click a module has no action
+  for falls through to them.
+- **Dock autohide** uses plank's delays: shown 100 ms after the pointer reaches
+  the top edge, hidden 200 ms after it leaves.
+- **yad popups** (calendar, power menu): `yad --class` only sets the X class, so
+  on Wayland they are matched as `yad` by title. The calendar has no rule, as in
+  bspwm: its fixed size makes it float, centred.
 - **`phone-desktop`** (in `~/.local/bin`, not in this repo) uses
   `hyprctl sendshortcut` under Hyprland and xdotool under X11.
 - **conky** runs with the same config, switched to Wayland output.
@@ -135,15 +167,16 @@ Other parts of the old session:
   definition is the one bound here.
 
 Where it can still differ:
-- `tree.py` follows the split order from `bspwmd.sh`'s log, including windows
-  dropped with `super + drag` (non-consuming `bindn`/`bindrn` next to the
-  `bindm`) and windows sent to another desktop (`movewindowv2`). A moved window
-  is relinked to the neighbour it fills a rectangle with. If two neighbours
-  qualify and the cursor can't separate them, the most recently focused one is
-  taken.
-- A floating window whose tree sibling is a whole subtree comes back next to
-  that subtree's nearest window, since dwindle can only split a window. For the
-  same reason, a rotated split whose two halves are both split again stays as is.
+- `tree.py` reads the tree from geometry; when several cuts fit (three windows
+  side by side), `bspwmd.sh`'s split log decides. A window moved by Hyprland
+  itself is relinked to the neighbour it fills a rectangle with.
+- Rebuilds are skipped on a desktop with a fullscreen or monocle window; there
+  Hyprland's own operation is kept.
+- Unplugging a monitor: bspwm (`remove_unplugged_monitors` off) keeps its
+  desktops on a hidden monitor, so their windows can't be reached until it comes
+  back. Here they go to the focused monitor's first desktop instead.
+- The blur behind the bars and the dock has square corners: Hyprland's layer
+  blur can't be rounded (picom rounds it).
 - Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
   maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
   `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated
@@ -156,9 +189,11 @@ bar was compared with polybar module by module. Window geometry was compared
 with bspwm to the pixel for one and two windows, preselection, monocle, rotation,
 resizing and the marked-window send. Desktop order and removal, and the keys in
 the table (focus/swap, flags, states, history walk, sticky, private) were
-checked against bspwm's source and behaviour too.
-Not exercised there: the dock, mouse drags, popups, portrait bars and a second
-monitor. Hyprland 0.53.3 crashes ("No pMonitor for new workspace") when its first
+checked against bspwm's source and behaviour too. Mouse input went through
+`zwp_virtual_pointer_v1`: bar clicks and wheel, popups (calendar, power menu,
+htop, show-apps, media), the dock's reveal, menu and delays, and `super + drag`
+swaps on one monitor and across two. A second headless output covered hotplug,
+`^N` across monitors and portrait bars (monitor transform). Hyprland 0.53.3 crashes ("No pMonitor for new workspace") when its first
 real output appears only after startup; on hardware the outputs are there from
 the start.
 
