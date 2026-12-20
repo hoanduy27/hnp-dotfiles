@@ -30,9 +30,7 @@ PanelWindow {
             height: parent.height
             spacing: Theme.padUnit
             DateModule { size: 10; vertical: true }
-            IconButton { size: 10; icon: "󰟪"; leftAction: () => Quickshell.execDetached(["code", Quickshell.shellDir]) }
-            IconButton { size: 10; icon: "󰘗"; leftAction: () => Quickshell.reload(true) }
-            IconButton { size: 10; icon: "\uf03e"; leftAction: () => Wallpapers.random() }
+            SettingsButton { size: 10 }     // configure / reload / wallpaper, as a dropdown
             Workspaces { size: 10; vertical: true; screen: bar.modelData }
             WindowTitle { size: 10 }
         }

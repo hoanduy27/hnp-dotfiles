@@ -18,7 +18,7 @@ The bspwm session stays installed and selectable in GDM.
 | polybar (`hdbar-left`, `hdbar-center`, `hdbar-bottom`) | Quickshell (`config/quickshell`) |
 | `dynamic-desktops.sh` + `monitor-hotplug.sh` desktops | `hypr/scripts/desktops.sh` (creation order, one empty desktop per monitor) |
 | `monitor-hotplug.sh` (externals left of the laptop) | `monitor = , preferred, auto-left, 1` |
-| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, super + alt + w or the bar button; the new image fades in over 0.8 s) |
+| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, super + alt + w or settings → Make up!; the new image fades in over 0.8 s) |
 | sleep | ctrl + shift + Escape locks, then suspends (`lock-suspend.sh`); `hypridle` (`hypr/hypridle.conf`) locks before every other suspend too (lid close, `systemctl suspend`, the power menu's Suspend, which ran `systemctl hibernate` before: hibernation cannot resume here, swap is smaller than RAM and there is no `resume=`) |
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) via `hypr/scripts/lock.sh`: a random wallpaper from `~/Pictures/Wallpapers` (JPEG/PNG/WebP; hyprlock cannot read AVIF), blurred and dimmed, with a OneUI-style media pill (round cover | title, artist, time bar, clickable prev/play-pause/next; `hypr/scripts/lock-media.sh`) |
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
@@ -45,7 +45,7 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 
 | Window | Position | Modules |
 |---|---|---|
-| left | top, 5 %–35 % | notification · date · configure · reload · wallpaper · workspaces · window class |
+| left | top, 5 %–35 % | notification · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper) · workspaces · window class |
 | center | top, 35 %–72 %, right-aligned | backlight · wifi · memory · cpu · filesystem · battery · power |
 | bottom | bottom, 35 %–85 % | bluetooth · volume (portrait bars keep cava · now playing) |
 

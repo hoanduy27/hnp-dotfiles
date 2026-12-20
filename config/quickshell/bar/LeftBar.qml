@@ -29,9 +29,7 @@ PanelWindow {
             spacing: Theme.padUnit          // separator = " "
             Notification {}
             DateModule {}
-            IconButton { icon: "󰟪"; leftAction: () => Quickshell.execDetached(["code", Quickshell.shellDir]) }
-            IconButton { icon: "󰘗"; leftAction: () => Quickshell.reload(true) }
-            IconButton { icon: "\uf03e"; leftAction: () => Wallpapers.random() }
+            SettingsButton {}     // configure / reload / wallpaper, as a dropdown
             Workspaces { screen: bar.modelData }
             WindowTitle {}
         }

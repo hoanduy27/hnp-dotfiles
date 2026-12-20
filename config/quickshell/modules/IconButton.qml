@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// configure / reload / wallpaper buttons (custom/script, padding 2)
+// bar icon buttons (custom/script, padding 2): the settings button
 Module {
     id: root
     property real size: 9

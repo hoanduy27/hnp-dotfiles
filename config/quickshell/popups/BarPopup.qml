@@ -12,6 +12,7 @@ PopupWindow {
     property bool open: false
     default property alias content: frame.data
     readonly property real pad: 12
+    property real cardWidth: 320
 
     anchor.item: target
     anchor.edges: above ? Edges.Top : Edges.Bottom
@@ -29,7 +30,7 @@ PopupWindow {
 
     Rectangle {
         id: frame
-        width: 320
+        width: root.cardWidth
         height: childrenRect.height + root.pad * 2
         radius: 12
         color: Theme.background
