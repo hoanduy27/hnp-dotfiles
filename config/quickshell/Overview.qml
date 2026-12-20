@@ -1,15 +1,14 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs
 import qs.services
 
-// GNOME-like overview, one per monitor (tap super): live previews of the windows on
-// this monitor's current desktop, and a strip of its desktops. Scroll = previous/next
-// desktop (like super + scroll), click a window = focus it, click elsewhere / Esc /
-// super again = close.
+// Window overview, one per monitor (tap super): every desktop of this monitor as a
+// small copy of the screen, its windows at their real tiled positions as live
+// previews. Click a window = focus it, middle-click = close it, click a desktop =
+// go there; scroll = previous/next desktop; Esc / click outside / super = close.
 PanelWindow {
     id: root
     required property var modelData
@@ -24,39 +23,40 @@ PanelWindow {
 
     readonly property HyprlandMonitor hmon: Hyprland.monitorFor(modelData)
     readonly property string monName: hmon ? hmon.name : ""
-    readonly property HyprlandWorkspace ws: hmon ? hmon.activeWorkspace : null
+    readonly property string current: hmon && hmon.activeWorkspace ? hmon.activeWorkspace.name : ""
+    readonly property var desktops: Overview.desktopsOn(monName)
     readonly property string scripts: Theme.hyprScripts
-
-    // windows of the current desktop, top-left first (reading order)
-    readonly property var windows: {
-        if (!ws) return [];
-        return ws.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.mapped !== false)
-            .slice().sort((a, b) => {
-                const pa = a.lastIpcObject.at || [0, 0], pb = b.lastIpcObject.at || [0, 0];
-                return pa[1] - pb[1] || pa[0] - pb[0];
-            });
-    }
+    // logical size and position of this monitor (window `at` is in global logical pixels)
+    readonly property real monW: modelData.width
+    readonly property real monH: modelData.height
+    readonly property real monX: hmon ? hmon.x : 0
+    readonly property real monY: hmon ? hmon.y : 0
 
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
     }
-    function entryFor(appId: string): var {
-        DesktopEntries.applications.values;
-        return DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
+    function goTo(name: string): void {
+        root.onMonitor(root.scripts + "/desktops.sh focus '" + name.replace(/'/g, "") + "'");
+    }
+    function windowsOf(name: string): var {
+        const w = Hyprland.workspaces.values.find(x => x.name === name);
+        if (!w) return [];
+        // floating windows last, so they are drawn above the tiled ones
+        return w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false)
+            .slice().sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0));
     }
     function iconFor(appId: string): string {
-        const e = entryFor(appId);
+        DesktopEntries.applications.values;
+        const e = DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
         const icon = e && e.icon ? e.icon : appId;
         return icon.startsWith("/") ? "file://" + icon : Quickshell.iconPath(icon, "application-x-executable");
     }
 
     Rectangle {
-        id: shade
         anchors.fill: parent
         color: Qt.rgba(0.04, 0.05, 0.06, 0.82)
     }
     // fade the whole overview in each time it opens
-    contentItem.opacity: 1
     onVisibleChanged: if (visible) { contentItem.opacity = 0; fadeIn.restart(); }
     NumberAnimation { id: fadeIn; target: root.contentItem; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
 
@@ -74,166 +74,141 @@ PanelWindow {
             acc = 0;
         }
     }
-
     Item {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: Overview.close()
     }
 
-    // ── desktop strip ───────────────────────────────────────────────────────────
-    Row {
-        id: strip
-        anchors.top: parent.top
-        anchors.topMargin: 48
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 10
-        Repeater {
-            model: Overview.desktopsOn(root.monName)
-            Rectangle {
-                id: chip
-                required property string modelData
-                readonly property bool current: root.ws && root.ws.name === modelData
-                readonly property int count: {
-                    const w = Hyprland.workspaces.values.find(x => x.name === modelData);
-                    return w ? w.toplevels.values.length : 0;
-                }
-                width: Math.max(56, label.implicitWidth + 28)
-                height: 34
-                radius: 17
-                color: current ? Theme.accent : chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
-                border.width: 0
-                Text {
-                    id: label
-                    anchors.centerIn: parent
-                    text: chip.modelData + (chip.count ? "  " + "•".repeat(Math.min(chip.count, 5)) : "")
-                    color: chip.current ? "#10221f" : Theme.foreground
-                    font.family: Theme.fontList
-                    font.pixelSize: 14
-                    font.bold: chip.current
-                }
-                MouseArea {
-                    id: chipMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: root.onMonitor(root.scripts + "/desktops.sh focus '" + chip.modelData + "'")
-                }
-            }
-        }
-    }
-
-    // ── windows of the current desktop ─────────────────────────────────────────
+    // ── grid of desktops, each a scaled copy of the monitor ───────────────────────
     Item {
         id: area
-        anchors { top: strip.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
-                  topMargin: 36; bottomMargin: 70; leftMargin: 70; rightMargin: 70 }
+        anchors.fill: parent
+        anchors.margins: 60
 
-        readonly property int n: root.windows.length
-        readonly property int cols: n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(Math.sqrt(n))
-        readonly property int rows: Math.max(1, Math.ceil(n / cols))
-        readonly property real cellW: width / cols
-        readonly property real cellH: height / rows
-
-        Text {
-            visible: area.n === 0
-            anchors.centerIn: parent
-            text: "No windows on this desktop"
-            color: Theme.disabled
-            font.family: Theme.fontList
-            font.pixelSize: 18
+        readonly property int n: Math.max(1, root.desktops.length)
+        readonly property real gap: 28
+        readonly property real labelH: 30
+        // pick the column count that gives the largest thumbnails
+        readonly property var fit: {
+            let best = { cols: 1, w: 0 };
+            for (let c = 1; c <= n; c++) {
+                const r = Math.ceil(n / c);
+                const w = Math.min((width - (c - 1) * gap) / c,
+                                   ((height - (r - 1) * gap) / r - labelH) * root.monW / root.monH);
+                if (w > best.w) best = { cols: c, w: w };
+            }
+            return best;
         }
+        readonly property int cols: fit.cols
+        readonly property int rows: Math.ceil(n / cols)
+        readonly property real thumbW: fit.w
+        readonly property real thumbH: thumbW * root.monH / root.monW
+        readonly property real k: thumbW / root.monW          // monitor -> thumbnail scale
 
         Repeater {
-            model: root.windows
+            model: root.desktops
             Item {
-                id: cell
-                required property var modelData
+                id: desk
+                required property string modelData
                 required property int index
-                readonly property var ipc: modelData.lastIpcObject
+                readonly property bool isCurrent: modelData === root.current
+                readonly property var wins: root.windowsOf(modelData)
                 readonly property int row: Math.floor(index / area.cols)
                 readonly property int col: index % area.cols
-                // centre the last, shorter row
                 readonly property int inRow: row === area.rows - 1 ? area.n - row * area.cols : area.cols
-                x: (area.width - inRow * area.cellW) / 2 + col * area.cellW
-                y: row * area.cellH
-                width: area.cellW
-                height: area.cellH
-
-                // window size scaled into the cell (never above 1:1), title underneath
-                readonly property real srcW: ipc && ipc.size ? ipc.size[0] : 800
-                readonly property real srcH: ipc && ipc.size ? ipc.size[1] : 500
-                readonly property real k: Math.min(1, (width - 40) / srcW, (height - 64) / srcH)
+                width: area.thumbW
+                height: area.thumbH + area.labelH
+                x: (area.width - inRow * area.thumbW - (inRow - 1) * area.gap) / 2 + col * (area.thumbW + area.gap)
+                y: (area.height - area.rows * height - (area.rows - 1) * area.gap) / 2 + row * (height + area.gap)
 
                 Rectangle {
-                    id: frame
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.verticalCenterOffset: -12
-                    width: cell.srcW * cell.k + 8
-                    height: cell.srcH * cell.k + 8
-                    radius: 12
-                    color: "transparent"
-                    border.width: 3
-                    border.color: tileMouse.containsMouse ? Theme.accent
-                                : cell.modelData.activated ? Qt.rgba(1, 1, 1, 0.35) : "transparent"
-                    scale: tileMouse.pressed ? 0.97 : 1
-                    Behavior on scale { NumberAnimation { duration: 90 } }
+                    id: thumb
+                    width: area.thumbW
+                    height: area.thumbH
+                    radius: 10
+                    clip: true
+                    color: Qt.rgba(1, 1, 1, deskMouse.containsMouse ? 0.10 : 0.05)
+                    border.width: desk.isCurrent ? 3 : 1
+                    border.color: desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
 
-                    ScreencopyView {
-                        id: preview
+                    // empty part of the desktop: go there
+                    MouseArea {
+                        id: deskMouse
                         anchors.fill: parent
-                        anchors.margins: 4
-                        captureSource: Overview.open ? cell.modelData.wayland : null
-                        live: true
+                        hoverEnabled: true
+                        onClicked: { root.goTo(desk.modelData); Overview.close(); }
                     }
-                    // no capture (yet): app icon on a tile
-                    Rectangle {
-                        anchors.fill: preview
-                        visible: !preview.hasContent
-                        radius: 8
-                        color: Qt.rgba(1, 1, 1, 0.06)
-                        Image {
-                            anchors.centerIn: parent
-                            width: 64; height: 64
-                            sourceSize: Qt.size(64, 64)
-                            source: root.iconFor(cell.ipc ? cell.ipc.class || "" : "")
+
+                    Text {
+                        visible: desk.wins.length === 0
+                        anchors.centerIn: parent
+                        text: "empty"
+                        color: Theme.disabled
+                        font.family: Theme.fontList
+                        font.pixelSize: 13
+                    }
+
+                    Repeater {
+                        model: desk.wins
+                        Item {
+                            id: win
+                            required property var modelData
+                            readonly property var ipc: modelData.lastIpcObject
+                            x: (ipc.at[0] - root.monX) * area.k
+                            y: (ipc.at[1] - root.monY) * area.k
+                            width: Math.max(8, ipc.size[0] * area.k)
+                            height: Math.max(8, ipc.size[1] * area.k)
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 6
+                                color: Qt.rgba(1, 1, 1, 0.06)
+                                Image {
+                                    anchors.centerIn: parent
+                                    readonly property real s: Math.min(48, parent.width * 0.5, parent.height * 0.5)
+                                    width: s; height: s
+                                    sourceSize: Qt.size(48, 48)
+                                    source: root.iconFor(win.ipc.class || "")
+                                }
+                            }
+                            ScreencopyView {
+                                anchors.fill: parent
+                                captureSource: Overview.open ? win.modelData.wayland : null
+                                live: true
+                            }
+                            Rectangle {   // hover / focus outline
+                                anchors.fill: parent
+                                radius: 6
+                                color: "transparent"
+                                border.width: winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
+                                border.color: winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
+                            }
+                            MouseArea {
+                                id: winMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                onClicked: mouse => {
+                                    const addr = "address:0x" + win.modelData.address;
+                                    if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("closewindow " + addr); return; }
+                                    Hyprland.dispatch("focuswindow " + addr);
+                                    Overview.close();
+                                }
+                            }
                         }
                     }
                 }
 
-                Row {
-                    anchors.top: frame.bottom
-                    anchors.topMargin: 10
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    spacing: 8
-                    Image {
-                        width: 20; height: 20
-                        sourceSize: Qt.size(20, 20)
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: root.iconFor(cell.ipc ? cell.ipc.class || "" : "")
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, cell.width - 70)
-                        elide: Text.ElideRight
-                        text: cell.modelData.title || (cell.ipc ? cell.ipc.class : "")
-                        color: Theme.white
-                        font.family: Theme.fontList
-                        font.pixelSize: 14
-                    }
-                }
-
-                MouseArea {
-                    id: tileMouse
-                    anchors.fill: frame
-                    hoverEnabled: true
-                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                    onClicked: mouse => {
-                        const addr = "address:0x" + cell.modelData.address;
-                        if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("closewindow " + addr); return; }
-                        Hyprland.dispatch("focuswindow " + addr);
-                        Overview.close();
-                    }
+                Text {
+                    anchors.top: thumb.bottom
+                    anchors.topMargin: 8
+                    anchors.horizontalCenter: thumb.horizontalCenter
+                    text: desk.modelData + (desk.wins.length ? "  ·  " + desk.wins.length : "")
+                    color: desk.isCurrent ? Theme.accent : Theme.foreground
+                    font.family: Theme.fontList
+                    font.pixelSize: 14
+                    font.bold: desk.isCurrent
                 }
             }
         }

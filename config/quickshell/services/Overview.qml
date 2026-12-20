@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// GNOME-style window overview (tap super): open/closed state, and each monitor's
-// desktops in desktops.sh order (its state file), for the desktop strip.
+// Window overview (tap super): open/closed state, and each monitor's desktops in
+// desktops.sh order (its state file).
 Singleton {
     id: root
     property bool open: false
@@ -28,6 +28,14 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
         onLoaded: { try { root.desktops = JSON.parse(text()); } catch (e) {} }
+    }
+
+    // tiling re-layouts raise no event: keep window positions current while open
+    Timer {
+        interval: 700
+        repeat: true
+        running: root.open
+        onTriggered: Hyprland.refreshToplevels()
     }
 
     // ~/.config/hypr/scripts/overview-tap.sh (super tap) and anything else
