@@ -5,7 +5,7 @@ import qs
 import qs.modules
 import qs.services
 
-// [bar/hdbar-left]: top, offset-x 5 %, offset-y 1, height 18 (width: up to the center bar)
+// [bar/hdbar-left]: top, width 30 %, offset-x 5 %, offset-y 1, height 18
 // modules-left = notification date configure reload wallpaper xworkspaces xwindow
 PanelWindow {
     id: bar
@@ -16,9 +16,8 @@ PanelWindow {
     // a corner anchor makes layer-shell ignore the exclusive zone: anchor the whole edge and
     // size the bar with the right margin (same surface as before)
     anchors { top: true; left: true; right: true }
-    // 5 %-35 %, shortened when the center bar needs the room (services/BarLayout.qml)
     margins { top: 1; left: Math.round(modelData.width * 0.05)
-              right: modelData.width - BarLayout.centerLeft(modelData.name, modelData.width) }
+              right: modelData.width - Math.round(modelData.width * 0.05) - Math.round(modelData.width * 0.30) }
     implicitHeight: 18
     exclusiveZone: 18                  // + top margin 1 = polybar strut 19
     WlrLayershell.namespace: "hnp-bar"

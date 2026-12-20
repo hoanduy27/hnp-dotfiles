@@ -8,7 +8,7 @@ import qs.popups
 import qs.services
 
 // Media overview pill (top right) and its details card, per monitor.
-//   pill (bottom, centred at 75 %): [player logo + equalizer  Title - Artist]  󰒮 󰐊 󰒭
+//   pill (bottom, after the volume pill; the pair centred at 75 %): [player logo + equalizer  Title - Artist]  󰒮 󰐊 󰒭
 //         clicking the logo / equalizer / title toggles the card (as ctrl+alt+m does)
 //   card: player name, cover, title, artist, position + seek bar, loop / prev / play /
 //         next / shuffle, and the equalizer at the bottom. The cover and the title jump to
@@ -26,8 +26,10 @@ Scope {
 
     function clip(s: string, n: int): string { return s.length > n ? s.slice(0, n) + "..." : s; }
 
-    // bottom edge, centred at 75 % (halfway between the middle and the right edge)
-    readonly property real pillLeft: Math.round(modelData.width * 0.75 - row.implicitWidth / 2)
+    // bottom edge: [volume] [media], centred at 75 % (halfway between the middle and the
+    // right edge). mediaX: where the media pill starts inside the group
+    readonly property real pillLeft: Math.round(modelData.width * 0.75 - group.implicitWidth / 2)
+    readonly property real mediaX: mediaPill.visible ? mediaPill.x : 0
 
     PanelWindow {
         id: pill
@@ -39,14 +41,24 @@ Scope {
         // it, don't jump when players come and go
         anchors { bottom: true; left: true; right: true }
         margins { bottom: 1; left: scope.pillLeft
-                  right: scope.modelData.width - scope.pillLeft - Math.max(1, row.implicitWidth) }
+                  right: scope.modelData.width - scope.pillLeft - Math.max(1, group.implicitWidth) }
         implicitHeight: 18                 // same height as the top bars
         exclusiveZone: 18                  // + bottom margin 1 = 19 px reserved
-        mask: Region { item: scope.player !== null ? row : null }
         WlrLayershell.namespace: "hnp-bar"
 
-        Rounded {
-            visible: scope.player !== null
+      Row {
+        id: group
+        height: parent.height
+        spacing: 6                         // like the status pills
+        Item {
+            width: vol.implicitWidth; height: 18
+            Rounded { Volume { id: vol; size: 10 } }
+        }
+        Item {
+          id: mediaPill
+          visible: scope.player !== null
+          width: row.implicitWidth; height: 18
+          Rounded {
             Row {
                 id: row
                 height: parent.height
@@ -88,22 +100,22 @@ Scope {
                     BarText { label: "󰒭" }
                 }
             }
+          }
         }
+      }
     }
 
-    // wifi · bluetooth · volume pills, just left of the media pill (or in its place when
-    // no player runs)
+    // wifi · bluetooth, centred at the top
     StatusPills {
         modelData: scope.modelData
         visible: scope.landscape
-        rightMargin: scope.edge
     }
 
     // a click outside the card (or any other popup) closes it; the pill stays clickable
     ClickCatcher {
         screen: scope.modelData
         holes: pill.visible && Popups.media
-               ? [Qt.rect(scope.pillLeft, scope.modelData.height - 1 - 18, row.implicitWidth, 18)]
+               ? [Qt.rect(scope.pillLeft + scope.mediaX, scope.modelData.height - 1 - 18, row.implicitWidth, 18)]
                : []
     }
 
@@ -117,7 +129,7 @@ Scope {
         margins {
             bottom: 1 + 18 + 6
             left: Math.max(4, Math.min(scope.modelData.width - box.width - 4,
-                                       Math.round(scope.pillLeft + row.implicitWidth / 2 - box.width / 2)))
+                                       Math.round(scope.pillLeft + scope.mediaX + row.implicitWidth / 2 - box.width / 2)))
         }
         implicitWidth: box.width
         implicitHeight: box.height
