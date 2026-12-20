@@ -29,7 +29,11 @@ follow_sticky() {   # $1 = workspace id now active on its monitor
     clients | jq -r --argjson m "$mon" --argjson w "$ws" '
         .[] | select(.monitor == $m and .workspace.id != $w and (.workspace.name | startswith("special:") | not)
                      and any(.tags[]?; sub("\\*$"; "") == "sticky")) | .address' |
-    while read -r a; do dispatch movetoworkspacesilent "$ws,address:$a"; done
+    while read -r a; do dispatch movetoworkspacesilent "$ws,address:$a"; echo "$a"; done |
+    tail -1 | { read -r last || return 0
+        # the desktop had nothing to focus: focus what followed (bspwm keeps the sticky
+        # window in the desktop's focus history)
+        [ -n "$(active_addr)" ] || dispatch focuswindow "address:$last"; }
 }
 
 monocle_fix() {     # keep the focused window maximized on a monocle desktop

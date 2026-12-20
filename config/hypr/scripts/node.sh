@@ -90,6 +90,14 @@ state)
         { grep -v "^$addr " "$STATE/floatrect" 2>/dev/null; jq -r '"\(.address) \(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' <<<"$a"; } > "$STATE/floatrect.tmp"
         mv -f "$STATE/floatrect.tmp" "$STATE/floatrect"
     fi
+    # bspwm sticky survives state changes, but Hyprland pins only floating windows: a
+    # pinned window (scratchpad, bar popups) being tiled swaps the pin for the "sticky"
+    # tag (bspwmd.sh moves it along with the desktop), and floating swaps it back
+    if [ "$(jq '.pinned' <<<"$a")" = true ] && [ "$arg" != floating ]; then
+        dispatch pin "address:$addr"
+        if has_tag "$addr" sticky; then echo "$addr keep" >> "$STATE/unpinned"
+        else dispatch tagwindow +sticky "address:$addr"; echo "$addr tag" >> "$STATE/unpinned"; fi
+    fi
     case "$arg" in
         tiled|pseudo_tiled)
             # back to the place in the tree it floated from (bspwm keeps floating windows there)
@@ -120,7 +128,13 @@ state)
                     | "\($c.address) \($mon.x + (($mon.width - $c.size[0]) / 2 | floor)) \($mon.y + (($mon.height - $c.size[1]) / 2 | floor)) \($c.size[0]) \($c.size[1])"' >> "$STATE/floatrect"
             fi
             read -r _ fx fy fw fh < <(grep "^$addr " "$STATE/floatrect" | tail -1)
-            hyprctl --batch "dispatch resizewindowpixel exact $fw $fh,address:$addr; dispatch movewindowpixel exact $fx $fy,address:$addr" >/dev/null ;;
+            hyprctl --batch "dispatch resizewindowpixel exact $fw $fh,address:$addr; dispatch movewindowpixel exact $fx $fy,address:$addr" >/dev/null
+            how=$(grep "^$addr " "$STATE/unpinned" 2>/dev/null | tail -1 | cut -d' ' -f2)
+            if [ -n "$how" ]; then
+                sed -i "/^$addr /d" "$STATE/unpinned"
+                [ "$how" = tag ] && dispatch -- tagwindow -sticky "address:$addr"   # -- : else hyprctl takes -sticky as its flag
+                dispatch pin "address:$addr"
+            fi ;;
         fullscreen)   [ "$(jq '.fullscreen' <<<"$a")" = 2 ] || dispatch fullscreenstate 2 -1 ;;
         pseudo_tiled) [ "$(jq '.pseudo' <<<"$a")" = true ] || dispatch pseudo ;;
         tiled)        if [ "$(jq '.pseudo' <<<"$a")" = true ]; then dispatch pseudo; fi ;;

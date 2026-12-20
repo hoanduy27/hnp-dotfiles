@@ -22,7 +22,7 @@ The bspwm session stays installed and selectable in GDM.
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) |
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
 | `clipboard.sh` (xclip polling) | cliphist + rofi (`hypr/scripts/clipboard.sh`) |
-| `scpad` (xdo hide/show) | special workspace `scpad` (super + r) |
+| `scpad` (xdo hide/show) | `hypr/scripts/scpad.sh` (super + r): hidden on the never-shown special workspace `scpad`, shown on the focused desktop |
 | plank | `config/quickshell/Dock.qml` (same dock settings) |
 | `hyperwork-caps.sh` | per-device `kb_options = caps:super` |
 | xinput middle-click disable | `misc:middle_click_paste = false` |
@@ -143,6 +143,9 @@ emulated by `config/hypr/scripts`. All sxhkd bindings are bound:
 | `super + alt (+ shift) + {h,j,k,l}` (`node -z`) | `tree.py resize`: moves the named side's fence; nothing happens at a screen edge. Floating windows move that edge. |
 | `alt + (shift +) Tab` (`next/prev.local`) | `tree.py next/prev`: tree order (in-order leaves), wrapping; floating windows after the tiled ones |
 | `super + ctrl + {h,j,k,l}`, `{1-9}`, `space` | `presel.sh`: dwindle preselection tied to the window it was made on. The ratio is applied to the inserted window. The same direction twice cancels. |
+| `super + r` (scratchpad) | `scpad.sh`: the window lives on the normal desktop (sticky, floating 1080x640 centred), so the windows under it stay usable and `super + t` tiles it among them. Hiding parks it in any state; showing brings it back to the focused desktop. (A special workspace takes all input on its monitor while shown and tiles its windows only among themselves.) |
+| sticky + tiled | Hyprland pins only floating windows: tiling a pinned window (scratchpad, bar popups) swaps the pin for the `sticky` tag, which `bspwmd.sh` moves along with the desktop; floating it pins it again. |
+| `super + space` (ibus engine switcher) | ibus's own trigger, unchanged. Its switcher, an override-redirect popup on X11, is a plain window on Wayland: a rule floats, centres and pins it (class `ibus-ui-gtk3`). |
 | `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others |
 | `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: previous/next desktop of the monitor, in creation order, wrapping |
 
