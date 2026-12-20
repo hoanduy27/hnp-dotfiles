@@ -6,7 +6,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 APT_PKGS=(
   # compositor + its companions
   hyprland xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-  hyprlock hyprpolkitagent
+  hyprlock hypridle hyprpolkitagent
   # wayland replacements for scrot/maim/slop/xclip
   grim slurp wl-clipboard cliphist
   # tools the bar, keybindings and popups call

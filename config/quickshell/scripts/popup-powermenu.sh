@@ -12,7 +12,9 @@ case "$1" in
                 systemctl  reboot
                 ;;
             "󰒲 Suspend")
-                systemctl hibernate
+                # was `systemctl hibernate`: swap (8 GB) is smaller than RAM and there is no
+                # resume= boot option, so hibernating would not come back. Lock, then sleep.
+                ~/.config/hypr/scripts/lock-suspend.sh
                 ;;
             "󰈆 Logout")
                 loginctl kill-user $(whoami)
