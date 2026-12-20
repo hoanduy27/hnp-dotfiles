@@ -6,7 +6,7 @@ import qs.modules
 import qs.services
 
 // [bar/hdbar-bottom]: bottom, width 50 %, offset-x 35 %, height 15
-// modules-left = bluetooth pulseaudio cava nowplaying
+// modules-left = bluetooth pulseaudio (cava + nowplaying moved to the media pill, bar/MediaPill.qml)
 PanelWindow {
     id: bar
     required property var modelData
@@ -29,8 +29,6 @@ PanelWindow {
             spacing: Theme.padUnit
             Bluetooth {}
             Volume {}
-            Media { padding: 3; text: Feeds.cava }
-            Media { padding: 1; text: Feeds.nowplaying }
         }
     }
 }

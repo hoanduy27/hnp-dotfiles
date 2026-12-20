@@ -36,5 +36,9 @@ ShellRoot {
     }
     PreselFeedback {}
     Dock {}
-    MediaPopup {}
+    // media overview pill (top right) + details card
+    Variants {
+        model: Quickshell.screens
+        MediaPill {}
+    }
 }

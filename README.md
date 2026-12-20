@@ -26,7 +26,7 @@ The bspwm session stays installed and selectable in GDM.
 | plank | `config/quickshell/Dock.qml` (same dock settings) |
 | `hyperwork-caps.sh` | per-device `kb_options = caps:super` |
 | xinput middle-click disable | `misc:middle_click_paste = false` |
-| rofi media popup + xdotool tick loop | native Quickshell popup (same 3×3 grid, live) |
+| rofi media popup + xdotool tick loop | media pill (top right) + details card (`bar/MediaPill.qml`, `popups/MediaCard.qml`) |
 
 ### Bar
 
@@ -45,7 +45,7 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 |---|---|---|
 | left | top, 5 %–35 % | notification · date · configure · reload · wallpaper · workspaces · window class |
 | center | top, 35 %–72 %, right-aligned | backlight · wifi · memory · cpu · filesystem · battery · power |
-| bottom | bottom, 35 %–85 % | bluetooth · volume · cava · now playing |
+| bottom | bottom, 35 %–85 % | bluetooth · volume (portrait bars keep cava · now playing) |
 
 The polybar `custom/script` modules (`bluetooth.sh`, `cava.sh`,
 `notification.sh`, `player-mpris-simple.sh`, power menu, calendar) are reused
@@ -76,7 +76,20 @@ window slides from the monitor edge and fades on the same curve, which keeps the
 visible amount close to picom's wipe. A window sent to another desktop and xdg
 popups (menus) only fade, as Hyprland has no slide for them.
 
-IPC: `qs ipc call media toggle`, `qs ipc call wallpaper random`.
+### Media
+
+A pill in the top-right corner (5 % from the edge, like hdbar-left on the other
+side) replaces cava and nowplaying in the bottom bar: player logo, the cava
+equalizer, `Title - Artist`, and previous / play-pause / next. Clicking the logo,
+equalizer or title opens the details card under it (ctrl+alt+m opens it on the
+focused monitor): player name, cover, title and artist, position with a seek bar,
+loop / previous / play / next / shuffle, and the equalizer at the bottom. The
+cover and the title jump to the player's window. Esc or a click outside closes
+it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
+player doesn't support are greyed out. Portrait monitors keep cava and
+nowplaying in their bottom bar (their top bar spans the whole width).
+
+IPC: `qs ipc call media toggle|open|close`, `qs ipc call wallpaper random`.
 
 ## Install
 

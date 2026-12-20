@@ -12,7 +12,7 @@ Module {
     property bool popupClick: true    // config_vertical: nowplaying has no middle click
     color: Theme.ignore
     leftAction: !clicks ? null : () => Quickshell.execDetached(["playerctl", "play-pause"])
-    middleAction: !(clicks && popupClick) ? null : () => Popups.media = !Popups.media
+    middleAction: !(clicks && popupClick) ? null : () => Popups.toggleMedia(Popups.focusedScreen())
     rightAction: !clicks ? null : () => Quickshell.execDetached(["playerctl", "next"])
     PolybarText { size: root.size; text: root.text }
 }
