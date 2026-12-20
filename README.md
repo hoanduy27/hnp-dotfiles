@@ -202,7 +202,8 @@ Where it can still differ:
   back. Here they go to the focused monitor's first desktop instead, by choice:
   the windows stay reachable.
 - Animations: a sliding window isn't clipped to its own box (see Animations),
-  and windows sent to another desktop fade rather than slide.
+  and windows sent to another desktop fade rather than slide. Only a Hyprland
+  plugin could change that; kept as is by choice.
 - Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
   maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
   `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated
