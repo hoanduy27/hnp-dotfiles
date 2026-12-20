@@ -8,4 +8,5 @@ mkdir -p "${link%/*}"
 pick=$(find "$HOME/Pictures/Wallpapers" -maxdepth 1 -type f \
          \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) | shuf -n 1)
 if [ -n "$pick" ]; then ln -sfn "$pick" "$link"; else rm -f "$link"; fi
+"${0%/*}/lock-media.sh" art >/dev/null   # creates the blank cover hyprlock.conf starts with
 exec hyprlock "$@"
