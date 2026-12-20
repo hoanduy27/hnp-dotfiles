@@ -218,26 +218,43 @@ def leftmost(n):
 
 
 def rebuild(tree, ws, focus, pre=(), first_here=False):
-    """rebuild_tree() with animations off: the windows leave for a hidden workspace and
-    come back, and each played its close and open animation (fade + slide), a flash of
-    every window on the desktop. They now jump straight to their new places; the
-    setting is put back even if the rebuild fails."""
-    on = animations_on()
-    if on:
-        subprocess.run(["hyprctl", "keyword", "animations:enabled", "0"], capture_output=True)
+    """rebuild_tree() without the flash: the windows leave for a hidden workspace and
+    come back, and each played its close / open animation (fade + slide), and every
+    focus change on the way faded the inactive opacity. Those animations are off for
+    the rebuild; windowsMove stays, so the windows still glide to their new places
+    (rotate's transpose animation). The settings are put back exactly as they were,
+    even if the rebuild fails."""
+    saved = quiet_animations()
     try:
         rebuild_tree(tree, ws, focus, pre, first_here)
     finally:
-        if on:
-            subprocess.run(["hyprctl", "keyword", "animations:enabled", "1"], capture_output=True)
+        restore_animations(saved)
 
 
-def animations_on():
+QUIET = ("windowsIn", "windowsOut", "fadeIn", "fadeOut", "fadeSwitch")
+
+
+def quiet_animations():
+    """Turn off the QUIET animations that are on; returns their settings."""
     try:
-        out = subprocess.run(["hyprctl", "-j", "getoption", "animations:enabled"], capture_output=True, text=True).stdout
-        return json.loads(out).get("int", 1) == 1
-    except (ValueError, OSError):
-        return True
+        out = subprocess.run(["hyprctl", "-j", "animations"], capture_output=True, text=True).stdout
+        saved = [a for a in json.loads(out)[0] if a["name"] in QUIET and a["enabled"] and a["overridden"]]
+    except (ValueError, OSError, IndexError, KeyError):
+        return []
+    if saved:
+        subprocess.run(["hyprctl", "--batch", ";".join(f"keyword animation {a['name']},0" for a in saved)],
+                       capture_output=True)
+    return saved
+
+
+def restore_animations(saved):
+    if not saved:
+        return
+    ops = []
+    for a in saved:
+        spec = f"{a['name']},1,{a['speed']:g},{a['bezier']}" + (f",{a['style']}" if a["style"] else "")
+        ops.append(f"keyword animation {spec}")
+    subprocess.run(["hyprctl", "--batch", ";".join(ops)], capture_output=True)
 
 
 def rebuild_tree(tree, ws, focus, pre=(), first_here=False):
