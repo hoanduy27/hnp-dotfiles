@@ -8,7 +8,7 @@ import qs.services
 // Window overview, one per monitor (tap super): every desktop of this monitor that
 // has windows (plus the first empty one), as a small copy of the screen with its
 // windows as live previews at their real tiled positions.
-// Click a window = focus it, drag it onto another desktop = move it there,
+// Click a window = focus it, drag it onto another desktop (any monitor) = move it,
 // middle-click = close it, click a desktop = go there, scroll = previous/next
 // desktop, Esc / click outside / super = close.
 PanelWindow {
@@ -42,15 +42,20 @@ PanelWindow {
     readonly property real monX: hmon ? hmon.x : 0
     readonly property real monY: hmon ? hmon.y : 0
 
-    // drag a window onto another desktop (node.sh to-desktop: bspwm-style insertion,
-    // creates the desktop on its monitor if needed)
-    property var dragWin: null          // HyprlandToplevel being dragged
-    property string dragFrom: ""
-    property string dropOn: ""          // desktop under the pointer while dragging
-    function deskAt(item: Item, x: real, y: real): string {
-        const p = item.mapToItem(area, x, y);
-        const d = area.childAt(p.x, p.y);
-        return d && d.deskName !== undefined ? d.deskName : "";
+    // drag a window onto another desktop, on any monitor (node.sh to-desktop:
+    // bspwm-style insertion, creates the desktop on its monitor if needed)
+    readonly property bool pointerHere: Overview.dragWin !== null
+        && Overview.dragPos.x >= monX && Overview.dragPos.x < monX + monW
+        && Overview.dragPos.y >= monY && Overview.dragPos.y < monY + monH
+    Connections {
+        target: Overview
+        function onDragPosChanged(): void {
+            if (!root.pointerHere) return;
+            const p = root.contentItem.mapToItem(area, Overview.dragPos.x - root.monX, Overview.dragPos.y - root.monY);
+            const d = area.childAt(p.x, p.y);
+            Overview.dropMon = root.monName;
+            Overview.dropOn = d && d.deskName !== undefined ? d.deskName : "";
+        }
     }
     function sendTo(win: var, name: string): void {
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
@@ -83,7 +88,6 @@ PanelWindow {
     }
     // fade the whole overview in each time it opens
     onVisibleChanged: {
-        root.dragWin = null; root.dropOn = "";
         if (visible) { contentItem.opacity = 0; fadeIn.restart(); }
     }
     NumberAnimation { id: fadeIn; target: root.contentItem; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
@@ -142,7 +146,8 @@ PanelWindow {
                 required property int index
                 readonly property string deskName: modelData
                 readonly property bool isCurrent: modelData === root.current
-                readonly property bool isDrop: root.dragWin !== null && root.dropOn === modelData && modelData !== root.dragFrom
+                readonly property bool isDrop: Overview.dragWin !== null && Overview.dropMon === root.monName
+                                               && Overview.dropOn === modelData && modelData !== Overview.dragFrom
                 readonly property var wins: root.windowsOf(modelData)
                 readonly property int row: Math.floor(index / area.cols)
                 readonly property int col: index % area.cols
@@ -159,7 +164,7 @@ PanelWindow {
                     radius: 10
                     clip: true
                     color: desk.isDrop ? Qt.rgba(0.48, 0.89, 0.81, 0.18)
-                         : Qt.rgba(1, 1, 1, deskMouse.containsMouse && !root.dragWin ? 0.10 : 0.05)
+                         : Qt.rgba(1, 1, 1, deskMouse.containsMouse && !Overview.dragWin ? 0.10 : 0.05)
                     border.width: desk.isCurrent || desk.isDrop ? 3 : 1
                     border.color: desk.isDrop ? Theme.primary : desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
 
@@ -215,7 +220,7 @@ PanelWindow {
                                 border.width: winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
                                 border.color: winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
                             }
-                            opacity: root.dragWin === modelData ? 0.35 : 1
+                            opacity: Overview.dragWin === modelData ? 0.35 : 1
                             MouseArea {
                                 id: winMouse
                                 anchors.fill: parent
@@ -226,24 +231,24 @@ PanelWindow {
                                 onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
                                 onPositionChanged: mouse => {
                                     if (!(mouse.buttons & Qt.LeftButton)) return;
-                                    if (!root.dragWin && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 8) return;
-                                    if (!root.dragWin) {
-                                        root.dragFrom = desk.modelData;
-                                        ghost.grab = Qt.point(start.x / width, start.y / height);
-                                        ghost.width = width; ghost.height = height;
-                                        root.dragWin = win.modelData;
+                                    if (!Overview.dragWin && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 8) return;
+                                    if (!Overview.dragWin) {
+                                        Overview.dragFrom = desk.modelData;
+                                        Overview.grab = Qt.point(start.x / width, start.y / height);
+                                        Overview.ghostW = width; Overview.ghostH = height;
+                                        Overview.dragWin = win.modelData;
                                     }
+                                    // may be outside this monitor: the press keeps the pointer here
                                     const p = mapToItem(root.contentItem, mouse.x, mouse.y);
-                                    ghost.x = p.x - ghost.grab.x * ghost.width;
-                                    ghost.y = p.y - ghost.grab.y * ghost.height;
-                                    root.dropOn = root.deskAt(this, mouse.x, mouse.y);
+                                    Overview.dropOn = "";     // set again by the overview under the pointer
+                                    Overview.dragPos = Qt.point(p.x + root.monX, p.y + root.monY);
                                 }
                                 onReleased: mouse => {
                                     const addr = "address:0x" + win.modelData.address;
-                                    if (root.dragWin) {
-                                        const to = root.dropOn;
-                                        root.dragWin = null; root.dropOn = "";
-                                        if (to && to !== root.dragFrom) root.sendTo(win.modelData, to);
+                                    if (Overview.dragWin) {
+                                        const to = Overview.dropOn, from = Overview.dragFrom;
+                                        Overview.endDrag();
+                                        if (to && to !== from) root.sendTo(win.modelData, to);
                                         return;
                                     }
                                     if (!containsMouse) return;
@@ -270,12 +275,15 @@ PanelWindow {
         }
     }
 
-    // the window being dragged follows the pointer
+    // the window being dragged follows the pointer, on whichever monitor it is
     Item {
         id: ghost
-        property point grab
-        visible: root.dragWin !== null
+        visible: root.pointerHere
         z: 100
+        width: Overview.ghostW
+        height: Overview.ghostH
+        x: Overview.dragPos.x - root.monX - Overview.grab.x * width
+        y: Overview.dragPos.y - root.monY - Overview.grab.y * height
         Rectangle {
             anchors.fill: parent
             radius: 6
@@ -286,7 +294,7 @@ PanelWindow {
         ScreencopyView {
             anchors.fill: parent
             anchors.margins: 2
-            captureSource: root.dragWin ? root.dragWin.wayland : null
+            captureSource: Overview.dragWin ? Overview.dragWin.wayland : null
             live: true
         }
     }

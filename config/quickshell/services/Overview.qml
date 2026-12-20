@@ -16,7 +16,20 @@ Singleton {
         Hyprland.refreshToplevels();      // window sizes/positions for the layout
         root.open = true;
     }
-    function close(): void { root.open = false; }
+    function close(): void { root.endDrag(); root.open = false; }
+
+    // dragging a window preview, shared by the overviews of all monitors: the press
+    // stays with the monitor it started on, the others draw the preview and their
+    // drop target from the global pointer position
+    property var dragWin: null          // HyprlandToplevel
+    property string dragFrom: ""        // its desktop
+    property point dragPos              // pointer, global logical pixels
+    property point grab                 // where the preview was grabbed, 0..1
+    property real ghostW: 0
+    property real ghostH: 0
+    property string dropMon: ""         // monitor and desktop under the pointer
+    property string dropOn: ""
+    function endDrag(): void { root.dragWin = null; root.dropMon = ""; root.dropOn = ""; }
 
     // [{monitor, name}, ...] in creation order (hypr/scripts/desktops.sh)
     property var desktops: []
