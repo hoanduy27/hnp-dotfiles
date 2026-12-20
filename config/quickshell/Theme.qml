@@ -34,8 +34,10 @@ Singleton {
     readonly property string hyprScripts: home + "/.config/hypr/scripts"
 
     // `alacritty --class polybar-popup -e ...` (floating, sticky 1080x640+420+250)
-    function popupTerm(args: list<string>): void {
-        Quickshell.execDetached(["alacritty", "--class", "polybar-popup", "-e"].concat(args));
+    function popupTerm(args, title) {     // title is optional
+        // an optional title marks the window (initialTitle) for services/Popups.qml
+        Quickshell.execDetached(["alacritty", "--class", "polybar-popup"]
+            .concat(title ? ["--title", title] : []).concat(["-e"]).concat(args));
     }
     function sh(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", cmd]);

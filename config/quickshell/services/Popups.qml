@@ -5,8 +5,8 @@ import Quickshell.Io
 import Quickshell.Hyprland
 
 // Open/closed state of the shell's own popups (ctrl+alt+m, the media pill), and the
-// window popups the bar opens (htop / bluetui / nmtui terminals, the yad calendar and
-// power menu). While any of them is open, a click outside closes it (ClickCatcher).
+// window popups the bar opens (bluetui / nmtui terminals, the yad calendar and
+// power menu; not htop, which is often kept open to watch). While any of them is open, a click outside closes it (ClickCatcher).
 Singleton {
     id: root
     property bool media: false
@@ -20,7 +20,8 @@ Singleton {
     // ── window popups ────────────────────────────────────────────────────────
     function isPopupWindow(o: var): bool {
         if (!o || !o.class || !o.mapped) return false;
-        if (o.class === "polybar-popup") return true;                 // Theme.popupTerm
+        // Theme.popupTerm; htop (cpu / ram) stays open on outside clicks, to keep watching it
+        if (o.class === "polybar-popup") return o.initialTitle !== "htop";
         // yad --class only sets the X class: on Wayland both yad popups are class "yad"
         return /^(yad|calendar|power)$/.test(o.class)
             && (o.title === "Calendar" || o.title === "System Logout");

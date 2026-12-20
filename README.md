@@ -91,12 +91,13 @@ player doesn't support are greyed out. Portrait monitors keep cava and
 nowplaying in their bottom bar (their top bar spans the whole width).
 
 **Click outside to close.** While the media card or one of the bar's window
-popups is open (the htop / bluetui / nmtui terminals, the yad calendar, the power
+popups is open (the bluetui / nmtui terminals, the yad calendar, the power
 menu), a click anywhere outside it, on any monitor, closes it
 (`popups/ClickCatcher.qml`: an invisible layer with a hole over each open popup).
 The click only closes: it does not also reach what is under it. The dock's
 right-click menu already closed this way. Under bspwm only the calendar did
-(`--close-on-unfocus`).
+(`--close-on-unfocus`). The htop popup (cpu / ram) is left out, so it can stay
+open to watch while you work; close it with `q` or super + w.
 
 IPC: `qs ipc call media toggle|open|close`, `qs ipc call wallpaper random`.
 
