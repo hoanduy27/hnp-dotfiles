@@ -4,7 +4,7 @@ import qs
 import qs.services
 
 // Battery card (bar battery module), GNOME Settings' Power panel in small:
-//   Power mode, separately on battery and plugged in: Efficient / Balanced / Optimized
+//   Battery mode, separately on battery and plugged in: Efficient / Balanced / Optimized
 //   (platform profile low-power / balanced / performance, through TLP)
 //   Battery charging: Maximize Charge or Preserve Battery Health (UPower, as GNOME),
 //   and with the latter, where charging stops
@@ -35,27 +35,45 @@ Column {
         leftPadding: 4
         color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.fontList; font.pointSize: 9
     }
+    component Section: Text {
+        leftPadding: 4; topPadding: 2
+        color: Theme.white; font.family: Theme.fontList; font.pointSize: 10; font.bold: true
+    }
     component Choice: Rectangle {
         id: ch
         property string title: ""
         property string subtitle: ""
         property bool on: false
         signal clicked
-        width: root.width; height: 40; radius: 8
+        property bool info: false          // the (i) button shows the subtitle
+        width: root.width; height: info ? 30 + desc.implicitHeight + 6 : 30; radius: 8
         color: m.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : on ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
         Rectangle {        // radio
             id: dot
-            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: 8; top: parent.top; topMargin: 7 }
             width: 16; height: 16; radius: 8
             color: "transparent"; border.width: 2; border.color: ch.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.4)
             Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Theme.accent; visible: ch.on }
         }
-        Column {
-            anchors { left: dot.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            Text { text: ch.title; color: Theme.white; font.family: Theme.fontList; font.pointSize: 10; font.bold: ch.on }
-            Text { width: parent.width; elide: Text.ElideRight; text: ch.subtitle; color: Qt.rgba(1, 1, 1, 0.6); font.family: Theme.fontList; font.pointSize: 8 }
+        Text {
+            anchors { left: dot.right; leftMargin: 10; verticalCenter: dot.verticalCenter }
+            text: ch.title; color: Theme.white; font.family: Theme.fontList; font.pointSize: 10; font.bold: ch.on
+        }
+        Text {
+            id: desc
+            visible: ch.info
+            anchors { left: dot.right; leftMargin: 10; right: parent.right; rightMargin: 8; top: dot.bottom; topMargin: 5 }
+            wrapMode: Text.WordWrap
+            text: ch.subtitle; color: Qt.rgba(1, 1, 1, 0.6); font.family: Theme.fontList; font.pointSize: 8
         }
         MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.clicked() }
+        Text {             // (i): above the row's MouseArea
+            anchors { right: parent.right; rightMargin: 10; verticalCenter: dot.verticalCenter }
+            text: "󰋽"
+            color: ch.info || im.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
+            font.family: Theme.iconFont; font.pointSize: 11
+            MouseArea { id: im; anchors.fill: parent; anchors.margins: -5; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.info = !ch.info }
+        }
     }
 
     CardHeader {
@@ -65,14 +83,15 @@ Column {
         showSwitch: false
     }
 
-    Label { text: "Power mode on battery" + (PowerSettings.acOnline ? "" : "  (now)") }
+    Section { text: "Battery mode" }
+    Label { text: "On battery" }
     Segmented {
         model: root.modes
         enabled: PowerSettings.helperOk
         selected: PowerSettings.modeFor(false)
         onPicked: (v) => PowerSettings.setProfile(false, v)
     }
-    Label { text: "Power mode plugged in" + (PowerSettings.acOnline ? "  (now)" : "") }
+    Label { text: "Plugged in" }
     Segmented {
         model: root.modes
         enabled: PowerSettings.helperOk
@@ -81,7 +100,7 @@ Column {
     }
 
     Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.12) }
-    Label { text: "Battery charging" }
+    Section { text: "Battery charging" }
     Choice {
         title: "Maximize Charge"
         subtitle: "Uses all battery capacity. Degrades batteries more quickly."
