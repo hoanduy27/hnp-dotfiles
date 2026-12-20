@@ -36,6 +36,11 @@ ShellRoot {
     }
     PreselFeedback {}
     Dock {}
+    // GNOME-style window overview (tap super)
+    Variants {
+        model: Quickshell.screens
+        Overview {}
+    }
     // media overview pill (top right) + details card
     Variants {
         model: Quickshell.screens

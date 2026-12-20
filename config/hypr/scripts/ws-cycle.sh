@@ -4,6 +4,7 @@
 set -euo pipefail
 d="$(dirname "$0")"
 dir="${1:-next}"
+"$d/overview-tap.sh" used    # super + scroll is not a super tap
 read -r mon cur < <(hyprctl -j activeworkspace | jq -r '"\(.monitor) \(.name)"')
 mapfile -t list < <("$d/desktops.sh" list "$mon")
 n=${#list[@]}; [ "$n" -gt 0 ] || exit 0
