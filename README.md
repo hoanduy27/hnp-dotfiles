@@ -90,6 +90,17 @@ it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
 player doesn't support are greyed out. Portrait monitors keep cava and
 nowplaying in their bottom bar (their top bar spans the whole width).
 
+**Bluetooth and Wi-Fi cards.** Clicking the bar's bluetooth or wifi module opens a
+card (`popups/BluetoothCard.qml`, `popups/WifiCard.qml`, drawn by Quickshell from BlueZ
+and NetworkManager) instead of a terminal:
+- bluetooth: on/off switch, scan button, paired devices with battery (click = connect /
+  disconnect) and, while scanning, new devices (click = pair, trust and connect);
+- wifi: on/off switch, rescan, networks with signal and a lock for secured ones,
+  connected first, then saved (click = connect / disconnect; a new secured network
+  asks for its password inline);
+- "Open bluetui" / "Open nmtui" at the bottom, or middle-click the module, for the TUI.
+They close on a click outside or Esc.
+
 **Click outside to close.** While the media card or one of the bar's window
 popups is open (the bluetui / nmtui terminals, the yad calendar, the power
 menu), a click anywhere outside it, on any monitor, closes it
