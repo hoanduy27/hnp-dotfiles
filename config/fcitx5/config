@@ -1,0 +1,52 @@
+# fcitx5 for the Hyprland session, set up like the X11 session's ibus: Super+Space is the
+# only switching key (handled by hypr/scripts/im-switch.sh, ibus-style most-recent-first),
+# so every fcitx5 default that would take an app's key is cleared: Ctrl+Space,
+# Zenkaku_Hankaku, Hangul (toggle), Left Shift (temporary toggle), Super+Space (group),
+# Ctrl+Alt+P (preedit).
+[Hotkey]
+EnumerateWithTriggerKeys=False
+EnumerateSkipFirst=False
+ModifierOnlyKeyTimeout=250
+
+[Hotkey/TriggerKeys]
+
+[Hotkey/AltTriggerKeys]
+
+[Hotkey/ActivateKeys]
+
+[Hotkey/DeactivateKeys]
+
+[Hotkey/EnumerateGroupForwardKeys]
+
+[Hotkey/EnumerateGroupBackwardKeys]
+
+[Hotkey/TogglePreedit]
+
+[Hotkey/PrevPage]
+0=Up
+
+[Hotkey/NextPage]
+0=Down
+
+[Hotkey/PrevCandidate]
+0=Shift+Tab
+
+[Hotkey/NextCandidate]
+0=Tab
+
+[Behavior]
+# ibus use-global-engine: one input method for every window
+ShareInputState=All
+ActiveByDefault=False
+PreeditEnabledByDefault=True
+# the small "which input method" popup on switching, like ibus's switcher
+ShowInputMethodInformation=True
+showInputMethodInformationWhenFocusIn=False
+CompactInputMethodInformation=True
+ShowFirstInputMethodInformation=True
+DefaultPageSize=9
+
+# clipboard (Ctrl+;) and quickphrase (Super+` / Super+;) have no ibus counterpart
+[Behavior/DisabledAddons]
+0=clipboard
+1=quickphrase

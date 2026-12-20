@@ -1,0 +1,22 @@
+# ibus's engines (xkb:us::eng, mozc-on, Unikey) in its most-recent-first order at the
+# switch. fcitx5's first entry is the "off" state, so US comes first; im-switch.sh
+# keeps ibus's most-recent-first order from there.
+[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=keyboard-us
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=mozc
+Layout=
+
+[Groups/0/Items/2]
+Name=unikey
+Layout=
+
+[GroupOrder]
+0=Default

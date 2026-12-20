@@ -13,6 +13,10 @@ APT_PKGS=(
   jq yad alacritty kitty rofi dunst cava playerctl brightnessctl
   pulseaudio-utils pavucontrol htop network-manager bluez conky-all
   fonts-noto-cjk
+  # input method on Wayland: fcitx5 speaks Hyprland's input-method protocol, ibus doesn't
+  # (the X11 session keeps ibus). Same engines as the ibus setup: Unikey, Mozc, Bamboo
+  fcitx5 fcitx5-mozc fcitx5-unikey fcitx5-bamboo fcitx5-config-qt
+  fcitx5-frontend-gtk3 fcitx5-frontend-gtk4 fcitx5-frontend-qt6
   # Quickshell build dependencies (step 41)
   build-essential cmake ninja-build pkg-config git
   qt6-base-dev qt6-base-private-dev qt6-declarative-dev qt6-declarative-private-dev

@@ -23,6 +23,7 @@ The bspwm session stays installed and selectable in GDM.
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
 | `clipboard.sh` (xclip polling) | cliphist + rofi (`hypr/scripts/clipboard.sh`) |
 | `scpad` (xdo hide/show) | `hypr/scripts/scpad.sh` (super + r): hidden on the never-shown special workspace `scpad`, shown on the focused desktop |
+| ibus (Unikey, Mozc; `ibus-daemon -rxRd`) | fcitx5 with the same engines (`config/fcitx5`, started by `hyprland.conf`) |
 | plank | `config/quickshell/Dock.qml` (same dock settings) |
 | `hyperwork-caps.sh` | per-device `kb_options = caps:super` |
 | xinput middle-click disable | `misc:middle_click_paste = false` |
@@ -99,6 +100,25 @@ right-click menu already closed this way. Under bspwm only the calendar did
 
 IPC: `qs ipc call media toggle|open|close`, `qs ipc call wallpaper random`.
 
+### Input method
+
+The X11 session's ibus doesn't speak Hyprland's input-method protocol. On Wayland
+its candidate list is a separate window: it took focus mid-word (typing "nihongo"
+gave "ニホg"), sat in the middle of the screen, and alacritty got no input method at
+all. The Hyprland session uses **fcitx5** instead, with the same engines (US, Mozc,
+Unikey; Bamboo is installed too). Its candidate list opens at the text and never
+takes focus. `config/fcitx5` matches the ibus settings: one input method for every
+window (`use-global-engine`), a vertical list in Sans 10, and only ibus's shortcuts.
+fcitx5's own extras that would take app keys are off (Ctrl+Space, Left Shift,
+Ctrl+Alt+P, the clipboard's Ctrl+; and quickphrase's Super+\`/Super+;). Ctrl+Shift+U
+(Unicode input) stays, as in ibus. Super+Space is `hypr/scripts/im-switch.sh`
+(ibus-style, most recent first). `GTK_IM_MODULE` is left unset so GTK apps use the
+compositor protocol; Qt, SDL and XWayland apps get `fcitx` / `@im=fcitx`.
+
+Step 43 copies these files into `~/.config/fcitx5` instead of linking them:
+fcitx5 rewrites its files when it saves. It also rewrites `profile` with only the
+engines it could load, so start it only after the engine packages are installed.
+
 ## Install
 
 ```bash
@@ -145,7 +165,7 @@ emulated by `config/hypr/scripts`. All sxhkd bindings are bound:
 | `super + ctrl + {h,j,k,l}`, `{1-9}`, `space` | `presel.sh`: dwindle preselection tied to the window it was made on. The ratio is applied to the inserted window. The same direction twice cancels. |
 | `super + r` (scratchpad) | `scpad.sh`: the window lives on the normal desktop (sticky, floating 1080x640 centred), so the windows under it stay usable and `super + t` tiles it among them. Hiding parks it in any state; showing brings it back to the focused desktop. (A special workspace takes all input on its monitor while shown and tiles its windows only among themselves.) |
 | sticky + tiled | Hyprland pins only floating windows: tiling a pinned window (scratchpad, bar popups) swaps the pin for the `sticky` tag, which `bspwmd.sh` moves along with the desktop; floating it pins it again. |
-| `super + space` (ibus engine switcher) | ibus's own trigger, unchanged. Its switcher, an override-redirect popup on X11, is a plain window on Wayland: a rule floats, centres and pins it (class `ibus-ui-gtk3`). |
+| `super + space` (ibus engine switcher) | `im-switch.sh` on fcitx5 (see *Input method*): most recent first like ibus. A press goes back to the previous input method, presses within 0.4 s go further down the list; fcitx5's popup names the new one. |
 | `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others |
 | `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: previous/next desktop of the monitor, in creation order, wrapping |
 

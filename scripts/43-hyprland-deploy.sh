@@ -28,5 +28,12 @@ link "$REPO_ROOT/config/fontconfig/conf.d/60-hnp-bar-fallback.conf" "$CFG/fontco
 mkdir -p "$CFG/environment.d"
 link "$REPO_ROOT/config/environment.d/999-hnp-path.conf" "$CFG/environment.d/999-hnp-path.conf"
 
+# fcitx5 (Hyprland's input method): copied, not linked, since fcitx5 saves its config by
+# replacing the files. An existing config is kept unless it is missing a file.
+mkdir -p "$CFG/fcitx5/conf"
+for f in config profile conf/classicui.conf conf/unicode.conf; do
+    [ -e "$CFG/fcitx5/$f" ] || cp "$REPO_ROOT/config/fcitx5/$f" "$CFG/fcitx5/$f"
+done
+
 chmod +x "$REPO_ROOT"/config/hypr/scripts/*.sh "$REPO_ROOT"/config/quickshell/scripts/*.sh
 ok "deploy complete — log out and pick 'Hyprland' in GDM"
