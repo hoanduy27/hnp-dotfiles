@@ -2,6 +2,8 @@
 # Media on the lock screen (hyprlock.conf labels/image call this every second).
 #   lock-media.sh title|artist          text for a label (Pango-escaped, empty when nothing plays)
 #   lock-media.sh art                   path of the cover image (a transparent pixel when none)
+#   lock-media.sh icon prev|toggle|next button glyph (empty when no player)
+#   lock-media.sh prev|toggle|next      act on that player (the buttons' onclick)
 # Same player as the bar's media pill: the first one playing, else the first one.
 cache="$HOME/.cache/hnp/lock-art"
 mkdir -p "$cache"
@@ -21,6 +23,16 @@ esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 case "$1" in
     title)  meta '{{title}}'  | sed -E 's/^(.{80}).+/\1…/' | esc ;;
     artist) meta '{{artist}}' | sed -E 's/^(.{80}).+/\1…/' | esc ;;
+    icon)
+        [ -z "$player" ] && exit
+        case "$2" in
+            prev) echo "󰒮" ;;
+            next) echo "󰒭" ;;
+            toggle) [ "$(meta '{{status}}')" = Playing ] && echo "󰏤" || echo "󰐊" ;;
+        esac ;;
+    prev)   [ -n "$player" ] && playerctl -p "$player" previous ;;
+    next)   [ -n "$player" ] && playerctl -p "$player" next ;;
+    toggle) [ -n "$player" ] && playerctl -p "$player" play-pause ;;
     art)
         blank="$cache/blank.png"
         [ -s "$blank" ] || base64 -d > "$blank" <<'PNG'
