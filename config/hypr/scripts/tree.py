@@ -218,6 +218,29 @@ def leftmost(n):
 
 
 def rebuild(tree, ws, focus, pre=(), first_here=False):
+    """rebuild_tree() with animations off: the windows leave for a hidden workspace and
+    come back, and each played its close and open animation (fade + slide), a flash of
+    every window on the desktop. They now jump straight to their new places; the
+    setting is put back even if the rebuild fails."""
+    on = animations_on()
+    if on:
+        subprocess.run(["hyprctl", "keyword", "animations:enabled", "0"], capture_output=True)
+    try:
+        rebuild_tree(tree, ws, focus, pre, first_here)
+    finally:
+        if on:
+            subprocess.run(["hyprctl", "keyword", "animations:enabled", "1"], capture_output=True)
+
+
+def animations_on():
+    try:
+        out = subprocess.run(["hyprctl", "-j", "getoption", "animations:enabled"], capture_output=True, text=True).stdout
+        return json.loads(out).get("int", 1) == 1
+    except (ValueError, OSError):
+        return True
+
+
+def rebuild_tree(tree, ws, focus, pre=(), first_here=False):
     """Make the desktop's dwindle tree exactly `tree` (splits with "axis" and "ratio").
 
     Every binary tree can be grown top-down by splitting windows: a split is made by
