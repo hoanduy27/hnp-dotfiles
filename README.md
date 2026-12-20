@@ -84,8 +84,8 @@ equalizer, `Title - Artist`, and previous / play-pause / next. Clicking the logo
 equalizer or title opens the details card under it (ctrl+alt+m opens it on the
 focused monitor): player name, cover, title and artist, position with a seek bar,
 loop / previous / play / next / shuffle, and the equalizer at the bottom. The
-cover and the title jump to the player's window. Esc or a click outside closes
-it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
+cover and the title jump to the player's window. Esc or a click anywhere outside
+(any monitor; the click only closes the card) closes it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
 player doesn't support are greyed out. Portrait monitors keep cava and
 nowplaying in their bottom bar (their top bar spans the whole width).
 

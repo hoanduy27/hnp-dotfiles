@@ -83,6 +83,37 @@ Scope {
         }
     }
 
+    // While the card is open (on any monitor), a click anywhere else closes it: a
+    // transparent layer over every monitor, with a hole where the pill is so the
+    // pill's own buttons keep working. The focus grab below does the same for
+    // Hyprland, but does not always catch a click (e.g. on another monitor).
+    PanelWindow {
+        id: catcher
+        screen: scope.modelData
+        visible: Popups.media
+        color: "transparent"
+        anchors { top: true; bottom: true; left: true; right: true }
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "hnp-media-catcher"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {
+            x: 0; y: 0; width: catcher.width; height: catcher.height
+            Region {
+                intersection: Intersection.Subtract
+                x: pill.visible ? catcher.width - scope.edge - pill.implicitWidth : 0
+                y: pill.visible ? 1 : 0
+                width: pill.visible ? pill.implicitWidth : 0
+                height: pill.visible ? pill.implicitHeight : 0
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onPressed: Popups.media = false
+        }
+    }
+
     PanelWindow {
         id: card
         screen: scope.modelData
@@ -101,7 +132,11 @@ Scope {
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "hnp-media-popup"
-        WlrLayershell.keyboardFocus: scope.cardShown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        // OnDemand, not Exclusive: a layer with exclusive keyboard focus makes Hyprland send
+        // pointer input only to it, so a click outside never reached anything to close it.
+        // Constant, so the surface already asks for it when it maps (Hyprland then focuses it,
+        // and Esc / Space / arrows work at once)
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
         HyprlandFocusGrab {
             windows: [card, pill]
