@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# OneUI-style media card on the lock screen; hyprlock.conf polls this every second.
-#   lock-media.sh card                  card background image (a transparent pixel when no player)
-#   lock-media.sh art                   cover image (a transparent pixel when none)
+# Media pill on the lock screen (OneUI-like); hyprlock.conf polls this every second.
+#   lock-media.sh card                  pill background image (a transparent pixel when no player)
+#   lock-media.sh art                   cover, cropped square for the round frame (transparent when none)
 #   lock-media.sh title|artist          label text (Pango-escaped, empty when no player)
 #   lock-media.sh progress              "1:02 ━━━━●──── 3:45" (empty when the length is unknown)
 #   lock-media.sh icon prev|toggle|next button glyph (empty when no player)
@@ -10,7 +10,7 @@
 cache="$HOME/.cache/hnp/lock-art"
 mkdir -p "$cache"
 blank="$cache/blank.png"
-card="$cache/card.png"
+card="$cache/card-38x13.png"   # size in the name: changing it makes a new one
 
 # solid RGBA PNG: png <file> <w> <h> <r> <g> <b> <a>
 png() {
@@ -24,8 +24,8 @@ open(f, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB"
 PY
 }
 [ -s "$blank" ] || png "$blank" 1 1 0 0 0 0
-# 40x27 -> drawn at 400x270 by hyprlock (image size = shorter side); colour = card glass
-[ -s "$card" ] || png "$card" 40 27 16 18 22 150
+# 38x13 -> drawn at 380x130 by hyprlock (image size = shorter side); colour = pill glass
+[ -s "$card" ] || png "$card" 38 13 16 18 22 170
 
 player=""
 first=""
@@ -42,8 +42,8 @@ cut_to() { sed -E "s/^(.{$1}).+/\1…/"; }
 
 case "$1" in
     card)   [ -n "$player" ] && echo "$card" || echo "$blank" ;;
-    title)  t=$(meta '{{title}}' | cut_to 36 | esc); [ -n "$t" ] && echo "<b>$t</b>" ;;
-    artist) meta '{{artist}}' | cut_to 44 | esc ;;
+    title)  t=$(meta '{{title}}' | cut_to 26 | esc); [ -n "$t" ] && echo "<b>$t</b>" ;;
+    artist) meta '{{artist}}' | cut_to 32 | esc ;;
     progress)
         len=$(meta '{{mpris:length}}')
         [ -n "$len" ] && [ "$len" -gt 0 ] 2>/dev/null || exit
@@ -51,7 +51,8 @@ case "$1" in
         python3 -I - "$pos" "$len" <<'PY'
 import sys
 pos, length = float(sys.argv[1]), int(sys.argv[2]) / 1e6
-n, k = 20, min(20, max(0, round(20 * pos / length)))
+n = 18
+k = min(n, max(0, round(n * pos / length)))
 t = lambda s: f"{int(s) // 60}:{int(s) % 60:02d}"
 print(f"{t(pos)}  " + "━" * k + "●" + "─" * (n - k) + f"  {t(length)}")
 PY
@@ -68,14 +69,21 @@ PY
     toggle) [ -n "$player" ] && playerctl -p "$player" play-pause ;;
     art)
         url=$(meta '{{mpris:artUrl}}')
+        src=""
         case "$url" in
             file://*)
-                path=$(python3 -Ic 'import sys,urllib.parse as u; print(u.unquote(sys.argv[1][7:]))' "$url")
-                [ -f "$path" ] && { echo "$path"; exit; } ;;
+                src=$(python3 -Ic 'import sys,urllib.parse as u; print(u.unquote(sys.argv[1][7:]))' "$url")
+                [ -f "$src" ] || src="" ;;
             http://*|https://*)
-                f="$cache/$(printf '%s' "$url" | md5sum | cut -d' ' -f1)"
-                [ -s "$f" ] || curl -fsL --max-time 3 -o "$f" "$url" || rm -f "$f"
-                [ -s "$f" ] && { echo "$f"; exit; } ;;
+                src="$cache/dl-$(printf '%s' "$url" | md5sum | cut -d' ' -f1)"
+                [ -s "$src" ] || curl -fsL --max-time 3 -o "$src" "$url" || { rm -f "$src"; src=""; } ;;
         esac
-        echo "$blank" ;;
+        [ -z "$src" ] && { echo "$blank"; exit; }
+        # centre-crop to a square so rounding = -1 draws a circle, not a stadium
+        sq="$cache/sq-$(printf '%s' "$src$(stat -c %Y "$src")" | md5sum | cut -d' ' -f1).png"
+        if [ ! -s "$sq" ] && command -v magick >/dev/null; then
+            magick "$src" -resize 192x192^ -gravity center -extent 192x192 "$sq" 2>/dev/null || rm -f "$sq"
+            find "$cache" -name 'sq-*' -mmin +1440 -delete; find "$cache" -name 'dl-*' -mmin +1440 -delete
+        fi
+        [ -s "$sq" ] && echo "$sq" || echo "$src" ;;
 esac

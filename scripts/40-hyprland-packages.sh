@@ -10,7 +10,7 @@ APT_PKGS=(
   # wayland replacements for scrot/maim/slop/xclip
   grim slurp wl-clipboard cliphist
   # tools the bar, keybindings and popups call
-  jq yad alacritty kitty rofi dunst cava playerctl brightnessctl
+  jq yad alacritty kitty rofi dunst cava playerctl brightnessctl imagemagick
   pulseaudio-utils pavucontrol htop network-manager bluez conky-all
   fonts-noto-cjk
   # input method on Wayland: fcitx5 speaks Hyprland's input-method protocol, ibus doesn't
