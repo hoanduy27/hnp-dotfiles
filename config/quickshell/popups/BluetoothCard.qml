@@ -23,7 +23,14 @@ Column {
     readonly property var found: all.filter(d => !d.paired && !d.connected && d.deviceName !== "")
 
     // stop scanning when the card closes
-    onShownChanged: if (!shown && adapter && adapter.discovering) adapter.discovering = false
+    // lazy, like the wifi card: header first, device rows right after, dropped on close
+    property bool ready: false
+    onShownChanged: {
+        ready = false;
+        if (shown) fill.restart();
+        else if (adapter && adapter.discovering) adapter.discovering = false;
+    }
+    Timer { id: fill; interval: 16; onTriggered: root.ready = true }
 
     function glyph(icon: string): string {
         if (/headset|headphone/.test(icon)) return "󰋋";
@@ -79,7 +86,7 @@ Column {
     }
 
     Repeater {
-        model: root.on ? root.known : []
+        model: root.ready && root.on ? root.known : []
         CardRow {
             required property var modelData
             icon: root.glyph(modelData.icon)
@@ -103,7 +110,7 @@ Column {
         leftPadding: 10; topPadding: 4
     }
     Repeater {
-        model: root.on && root.adapter.discovering ? root.found : []
+        model: root.ready && root.on && root.adapter.discovering ? root.found : []
         CardRow {
             required property var modelData
             icon: root.glyph(modelData.icon)

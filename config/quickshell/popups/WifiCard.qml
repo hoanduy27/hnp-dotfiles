@@ -31,7 +31,12 @@ Column {
 
     property var asking: null          // network waiting for its password
     property string error: ""
-    onShownChanged: { asking = null; error = ""; }
+    // lazy: the card appears at once with its header, the network rows are built just
+    // after (building them all in the opening frame held the card back), and dropped
+    // again when it closes
+    property bool ready: false
+    onShownChanged: { asking = null; error = ""; ready = false; if (shown) fill.restart(); }
+    Timer { id: fill; interval: 16; onTriggered: root.ready = true }
 
     function strength(n: var): real { const s = n.signalStrength; return s > 1 ? s / 100 : s; }
     function glyph(n: var): string { return ["󰤟", "󰤢", "󰤥", "󰤨"][Math.min(3, Math.floor(root.strength(n) * 4))]; }
@@ -62,6 +67,17 @@ Column {
     }
 
     Text {
+        visible: root.on && root.dev !== null && (!root.ready || root.nets.length === 0)
+        width: parent.width
+        horizontalAlignment: Text.AlignHCenter
+        topPadding: 10; bottomPadding: 10
+        text: root.ready ? "Scanning…" : "Loading…"
+        color: Qt.rgba(1, 1, 1, 0.6)
+        font.family: Theme.fontList
+        font.pointSize: 9
+    }
+
+    Text {
         visible: !root.on || root.dev === null
         width: parent.width
         horizontalAlignment: Text.AlignHCenter
@@ -74,7 +90,7 @@ Column {
 
     // the list scrolls past 7 networks
     Flickable {
-        visible: root.on && root.dev !== null
+        visible: root.ready && root.on && root.dev !== null
         width: parent.width
         height: Math.min(list.implicitHeight, 7 * 46)
         contentHeight: list.implicitHeight
@@ -85,7 +101,7 @@ Column {
             width: parent.width
             spacing: 2
             Repeater {
-                model: root.on ? root.nets : []
+                model: root.ready && root.on ? root.nets : []
                 Column {
                     id: item
                     required property var modelData
