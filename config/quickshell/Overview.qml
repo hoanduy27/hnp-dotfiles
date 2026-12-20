@@ -6,9 +6,8 @@ import qs
 import qs.services
 
 // Window overview, one per monitor (tap super): every desktop of this monitor that
-// has windows as a
-// small copy of the screen, its windows at their real tiled positions as live
-// previews. Click a window = focus it, middle-click = close it, click a desktop =
+// has windows, as a small copy of the screen with its windows at their real tiled
+// positions as live previews. Click a window = focus it, middle-click = close it, click a desktop =
 // go there; scroll = previous/next desktop; Esc / click outside / super = close.
 PanelWindow {
     id: root
