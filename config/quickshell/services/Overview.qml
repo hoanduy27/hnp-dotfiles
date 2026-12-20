@@ -80,16 +80,39 @@ Singleton {
         root.selMon = other;
         root.selDesk = o.list[dx > 0 ? first : last];
     }
+    // a desktop with a maximized/fullscreen window (monocle) is shown spread out, one
+    // grid cell per window, so the windows under it can be picked too
+    function spread(wins: var): bool {
+        return wins.some(t => t.lastIpcObject && t.lastIpcObject.fullscreen > 0);
+    }
+    // cell i of n in a W x H area: [x, y, w, h], window aspect kept
+    function spreadRect(i: int, n: int, W: real, H: real, ww: real, wh: real): var {
+        const gap = 6, cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+        const cw = (W - gap * (cols + 1)) / cols, ch = (H - gap * (rows + 1)) / rows;
+        const k = Math.min(cw / Math.max(1, ww), ch / Math.max(1, wh));
+        const w = ww * k, h = wh * k;
+        const col = i % cols, row = Math.floor(i / cols);
+        return [gap + col * (cw + gap) + (cw - w) / 2, gap + row * (ch + gap) + (ch - h) / 2, w, h];
+    }
+    // windows of a desktop as drawn: floating ones last, so they are drawn above the tiled
     function windowsOn(name: string): var {
         const w = Hyprland.workspaces.values.find(x => x.name === name);
-        return w ? w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at) : [];
+        if (!w) return [];
+        return w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false)
+            .slice().sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0));
     }
     function navWin(dx: int, dy: int): void {
         const wins = root.windowsOn(root.selDesk);
         if (wins.length === 0) return;
         const cur = wins.find(t => t.address === root.selWin);
         if (!cur) { root.selWin = (wins.find(t => t.activated) ?? wins[0]).address; return; }
-        const c = t => { const o = t.lastIpcObject; return [o.at[0] + o.size[0] / 2, o.at[1] + o.size[1] / 2]; };
+        // centres as drawn: grid cells on a spread (monocle) desktop, else real positions
+        const sp = root.spread(wins);
+        const c = t => {
+            const o = t.lastIpcObject;
+            if (sp) { const r = root.spreadRect(wins.indexOf(t), wins.length, 1000, 1000, o.size[0], o.size[1]); return [r[0] + r[2] / 2, r[1] + r[3] / 2]; }
+            return [o.at[0] + o.size[0] / 2, o.at[1] + o.size[1] / 2];
+        };
         const [cx, cy] = c(cur);
         let best = null, bestD = Infinity;
         for (const t of wins) {

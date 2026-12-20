@@ -7,7 +7,8 @@ import qs.services
 
 // Window overview, one per monitor (tap super): every desktop of this monitor that
 // has windows (plus the first empty one), as a small copy of the screen with its
-// windows as live previews at their real tiled positions.
+// windows as live previews at their real tiled positions (a monocle/fullscreen
+// desktop is spread out in a grid instead, so the windows under it can be picked).
 // Click a window = focus it, drag it onto another desktop (any monitor) = move it,
 // middle-click = close it, click a desktop = go there, scroll = previous/next
 // desktop, Esc / click outside / super = close.
@@ -73,13 +74,7 @@ PanelWindow {
     function goTo(name: string): void {
         root.onMonitor(root.scripts + "/desktops.sh focus '" + name.replace(/'/g, "") + "'");
     }
-    function windowsOf(name: string): var {
-        const w = Hyprland.workspaces.values.find(x => x.name === name);
-        if (!w) return [];
-        // floating windows last, so they are drawn above the tiled ones
-        return w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false)
-            .slice().sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0));
-    }
+    function windowsOf(name: string): var { return Overview.windowsOn(name); }
     function iconFor(appId: string): string {
         DesktopEntries.applications.values;
         const e = DesktopEntries.byId(appId) ?? DesktopEntries.heuristicLookup(appId);
@@ -167,6 +162,7 @@ PanelWindow {
                 readonly property bool isDrop: Overview.dragWin !== null && Overview.dropMon === root.monName
                                                && Overview.dropOn === modelData && modelData !== Overview.dragFrom
                 readonly property var wins: root.windowsOf(modelData)
+                readonly property bool spread: Overview.spread(wins)   // monocle: grid, not real positions
                 readonly property int row: Math.floor(index / area.cols)
                 readonly property int col: index % area.cols
                 readonly property int inRow: row === area.rows - 1 ? area.n - row * area.cols : area.cols
@@ -209,11 +205,14 @@ PanelWindow {
                         Item {
                             id: win
                             required property var modelData
+                            required property int index
+                            readonly property var cell: desk.spread
+                                ? Overview.spreadRect(index, desk.wins.length, thumb.width, thumb.height, ipc.size[0], ipc.size[1]) : null
                             readonly property var ipc: modelData.lastIpcObject
-                            x: (ipc.at[0] - root.monX) * area.k
-                            y: (ipc.at[1] - root.monY) * area.k
-                            width: Math.max(8, ipc.size[0] * area.k)
-                            height: Math.max(8, ipc.size[1] * area.k)
+                            x: cell ? cell[0] : (ipc.at[0] - root.monX) * area.k
+                            y: cell ? cell[1] : (ipc.at[1] - root.monY) * area.k
+                            width: cell ? cell[2] : Math.max(8, ipc.size[0] * area.k)
+                            height: cell ? cell[3] : Math.max(8, ipc.size[1] * area.k)
 
                             Rectangle {
                                 anchors.fill: parent
