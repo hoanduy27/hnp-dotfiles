@@ -40,6 +40,21 @@ PanelWindow {
     readonly property real monX: hmon ? hmon.x : 0
     readonly property real monY: hmon ? hmon.y : 0
 
+    // drag a window onto another desktop (node.sh to-desktop: bspwm-style insertion,
+    // creates the desktop on its monitor if needed)
+    property var dragWin: null          // HyprlandToplevel being dragged
+    property string dragFrom: ""
+    property string dropOn: ""          // desktop under the pointer while dragging
+    function deskAt(item: Item, x: real, y: real): string {
+        const p = item.mapToItem(area, x, y);
+        const d = area.childAt(p.x, p.y);
+        return d && d.deskName !== undefined ? d.deskName : "";
+    }
+    function sendTo(win: var, name: string): void {
+        const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
+        Quickshell.execDetached([root.scripts + "/node.sh", "to-desktop", "0x" + win.address, sel]);
+    }
+
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
     }
@@ -65,7 +80,10 @@ PanelWindow {
         color: Qt.rgba(0.04, 0.05, 0.06, 0.82)
     }
     // fade the whole overview in each time it opens
-    onVisibleChanged: if (visible) { contentItem.opacity = 0; fadeIn.restart(); }
+    onVisibleChanged: {
+        root.dragWin = null; root.dropOn = "";
+        if (visible) { contentItem.opacity = 0; fadeIn.restart(); }
+    }
     NumberAnimation { id: fadeIn; target: root.contentItem; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
 
     // background: click = close, wheel = previous/next desktop of this monitor
@@ -120,7 +138,9 @@ PanelWindow {
                 id: desk
                 required property string modelData
                 required property int index
+                readonly property string deskName: modelData
                 readonly property bool isCurrent: modelData === root.current
+                readonly property bool isDrop: root.dragWin !== null && root.dropOn === modelData && modelData !== root.dragFrom
                 readonly property var wins: root.windowsOf(modelData)
                 readonly property int row: Math.floor(index / area.cols)
                 readonly property int col: index % area.cols
@@ -136,9 +156,10 @@ PanelWindow {
                     height: area.thumbH
                     radius: 10
                     clip: true
-                    color: Qt.rgba(1, 1, 1, deskMouse.containsMouse ? 0.10 : 0.05)
-                    border.width: desk.isCurrent ? 3 : 1
-                    border.color: desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                    color: desk.isDrop ? Qt.rgba(0.48, 0.89, 0.81, 0.18)
+                         : Qt.rgba(1, 1, 1, deskMouse.containsMouse && !root.dragWin ? 0.10 : 0.05)
+                    border.width: desk.isCurrent || desk.isDrop ? 3 : 1
+                    border.color: desk.isDrop ? Theme.primary : desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
 
                     // empty part of the desktop: go there
                     MouseArea {
@@ -192,13 +213,38 @@ PanelWindow {
                                 border.width: winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
                                 border.color: winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
                             }
+                            opacity: root.dragWin === modelData ? 0.35 : 1
                             MouseArea {
                                 id: winMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                preventStealing: true
                                 acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-                                onClicked: mouse => {
+                                property point start
+                                onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
+                                onPositionChanged: mouse => {
+                                    if (!(mouse.buttons & Qt.LeftButton)) return;
+                                    if (!root.dragWin && Math.hypot(mouse.x - start.x, mouse.y - start.y) < 8) return;
+                                    if (!root.dragWin) {
+                                        root.dragFrom = desk.modelData;
+                                        ghost.grab = Qt.point(start.x / width, start.y / height);
+                                        ghost.width = width; ghost.height = height;
+                                        root.dragWin = win.modelData;
+                                    }
+                                    const p = mapToItem(root.contentItem, mouse.x, mouse.y);
+                                    ghost.x = p.x - ghost.grab.x * ghost.width;
+                                    ghost.y = p.y - ghost.grab.y * ghost.height;
+                                    root.dropOn = root.deskAt(this, mouse.x, mouse.y);
+                                }
+                                onReleased: mouse => {
                                     const addr = "address:0x" + win.modelData.address;
+                                    if (root.dragWin) {
+                                        const to = root.dropOn;
+                                        root.dragWin = null; root.dropOn = "";
+                                        if (to && to !== root.dragFrom) root.sendTo(win.modelData, to);
+                                        return;
+                                    }
+                                    if (!containsMouse) return;
                                     if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("closewindow " + addr); return; }
                                     Hyprland.dispatch("focuswindow " + addr);
                                     Overview.close();
@@ -219,6 +265,27 @@ PanelWindow {
                     font.bold: desk.isCurrent
                 }
             }
+        }
+    }
+
+    // the window being dragged follows the pointer
+    Item {
+        id: ghost
+        property point grab
+        visible: root.dragWin !== null
+        z: 100
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: Qt.rgba(1, 1, 1, 0.08)
+            border.width: 2
+            border.color: Theme.primary
+        }
+        ScreencopyView {
+            anchors.fill: parent
+            anchors.margins: 2
+            captureSource: root.dragWin ? root.dragWin.wayland : null
+            live: true
         }
     }
 }
