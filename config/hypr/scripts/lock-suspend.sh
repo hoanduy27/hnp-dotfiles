@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 # ctrl+shift+Escape — was `betterlockscreen -s` (lock, then suspend).
-pidof hyprlock >/dev/null || hyprlock &
+"$(dirname "$0")/lock.sh" &
 sleep 1
 systemctl suspend

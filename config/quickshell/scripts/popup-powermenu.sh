@@ -18,7 +18,7 @@ case "$1" in
                 loginctl kill-user $(whoami)
                 ;;
             " Lock")
-                hyprlock
+                ~/.config/hypr/scripts/lock.sh
                 ;;
         esac
         ;;
