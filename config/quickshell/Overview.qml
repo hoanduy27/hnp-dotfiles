@@ -10,6 +10,8 @@ import qs.services
 // windows as live previews at their real tiled positions (a monocle/fullscreen
 // desktop is spread out in a grid instead, so the windows under it can be picked).
 // Click a window = focus it, drag it onto another desktop (any monitor) = move it,
+// hover = close button, right-click = menu (show on all desktops, locked, private,
+// marked: check mark when on; close),
 // middle-click = close it, click a desktop = go there, scroll = previous/next
 // desktop, Esc / click outside / super = close.
 // Keys: arrows = select a desktop (on to the next monitor at the edge), ctrl + arrows =
@@ -71,6 +73,18 @@ PanelWindow {
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
     }
+    // node.sh on a given window (close keeps locked windows, flags toggle like the keys)
+    function node(addr: string, args: var): void {
+        Quickshell.execDetached(["env", "NODE_ADDR=0x" + addr, root.scripts + "/node.sh"].concat(args));
+        refreshSoon.restart();
+    }
+    Timer { id: refreshSoon; interval: 150; onTriggered: Hyprland.refreshToplevels() }
+    function hasTag(t: var, tag: string): bool {
+        const tags = t && t.lastIpcObject ? t.lastIpcObject.tags || [] : [];
+        return tags.some(x => x.replace(/\*$/, "") === tag);
+    }
+    function isSticky(t: var): bool { return root.hasTag(t, "sticky") || !!(t.lastIpcObject && t.lastIpcObject.pinned); }
+
     // go to a desktop / window: through Overview.activate(), which acts after the overview
     // has closed (while it holds the keyboard, Hyprland would hand focus straight back)
     function pick(desk: string, addr: string): void {
@@ -93,6 +107,7 @@ PanelWindow {
     }
     // fade the whole overview in each time it opens
     onVisibleChanged: {
+        menu.target = null;
         if (visible) { contentItem.opacity = 0; fadeIn.restart(); }
     }
     NumberAnimation { id: fadeIn; target: root.contentItem; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
@@ -250,7 +265,7 @@ PanelWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 preventStealing: true
-                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                                 property point start
                                 onPressed: mouse => start = Qt.point(mouse.x, mouse.y)
                                 onPositionChanged: mouse => {
@@ -276,8 +291,32 @@ PanelWindow {
                                         return;
                                     }
                                     if (!containsMouse) return;
-                                    if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("closewindow " + addr); return; }
+                                    if (mouse.button === Qt.MiddleButton) { root.node(win.modelData.address, ["close"]); return; }
+                                    if (mouse.button === Qt.RightButton) { menu.openFor(win.modelData, this, mouse.x, mouse.y); return; }
                                     root.pick(desk.modelData, win.modelData.address);
+                                }
+                            }
+                            // close button (top right, on hover)
+                            Rectangle {
+                                id: closeBtn
+                                readonly property real d: Math.max(16, Math.min(26, win.width * 0.16))
+                                visible: (winMouse.containsMouse || closeMouse.containsMouse) && !Overview.dragWin && win.width > 40
+                                anchors { top: parent.top; right: parent.right; margins: 4 }
+                                width: d; height: d; radius: d / 2
+                                color: closeMouse.containsMouse ? Theme.urgent : Qt.rgba(0.1, 0.1, 0.1, 0.85)
+                                border.width: 1
+                                border.color: Qt.rgba(1, 1, 1, 0.25)
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "\u2715"
+                                    color: Theme.white
+                                    font.pixelSize: closeBtn.d * 0.5
+                                }
+                                MouseArea {
+                                    id: closeMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: root.node(win.modelData.address, ["close"])
                                 }
                             }
                         }
@@ -319,6 +358,98 @@ PanelWindow {
             anchors.margins: 2
             captureSource: Overview.dragWin ? Overview.dragWin.wayland : null
             live: true
+        }
+    }
+
+    // ── right-click menu of a window ───────────────────────────────────────────────
+    MouseArea {      // a click anywhere else closes the menu (not the overview)
+        anchors.fill: parent
+        z: 199
+        visible: menu.visible
+        acceptedButtons: Qt.AllButtons
+        onPressed: menu.target = null
+        onWheel: menu.target = null
+    }
+    Rectangle {
+        id: menu
+        property var target: null          // HyprlandToplevel
+        visible: target !== null && Overview.open
+        z: 200
+        width: 230
+        height: col.implicitHeight + 12
+        radius: 10
+        color: Qt.rgba(0.08, 0.09, 0.10, 0.97)
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.14)
+        function openFor(t: var, item: Item, mx: real, my: real): void {
+            const p = item.mapToItem(root.contentItem, mx, my);
+            menu.x = Math.min(p.x, root.width - menu.width - 8);
+            menu.y = Math.min(p.y, root.height - menu.height - 8);
+            menu.target = t;
+        }
+        // entries: [label, kind ("toggle" | "action"), checked(), run()]
+        readonly property var entries: target === null ? [] : [
+            { label: "Show on all desktops", toggle: true, on: root.isSticky(target),
+              run: t => (t.lastIpcObject && t.lastIpcObject.pinned)
+                        ? Hyprland.dispatch("pin address:0x" + t.address)      // pinned floating (scratchpad)
+                        : root.node(t.address, ["flag", "sticky"]) },
+            { label: "Locked (can't be closed)", toggle: true, on: root.hasTag(target, "locked"),
+              run: t => root.node(t.address, ["flag", "locked"]) },
+            { label: "Private", toggle: true, on: root.hasTag(target, "private"),
+              run: t => root.node(t.address, ["flag", "private"]) },
+            { label: "Marked", toggle: true, on: root.hasTag(target, "marked"),
+              run: t => root.node(t.address, ["flag", "marked"]) },
+            { separator: true },
+            { label: "Close", toggle: false, disabled: root.hasTag(target, "locked"),
+              run: t => root.node(t.address, ["close"]) }
+        ]
+        Column {
+            id: col
+            x: 6; y: 6
+            width: menu.width - 12
+            Repeater {
+                model: menu.entries
+                Item {
+                    id: entry
+                    required property var modelData
+                    width: col.width
+                    height: modelData.separator ? 9 : 32
+                    Rectangle {
+                        visible: !!entry.modelData.separator
+                        anchors.centerIn: parent
+                        width: parent.width - 8; height: 1
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                    }
+                    Rectangle {
+                        visible: !entry.modelData.separator
+                        anchors.fill: parent
+                        radius: 6
+                        color: itemMouse.containsMouse && !entry.modelData.disabled ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        Text {
+                            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                            text: entry.modelData.label || ""
+                            color: entry.modelData.disabled ? Theme.disabled : Theme.white
+                            font.family: Theme.fontList
+                            font.pixelSize: 14
+                        }
+                        Text {     // check mark on the right of an enabled toggle
+                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                            visible: !!entry.modelData.toggle && !!entry.modelData.on
+                            text: "\u2713"
+                            color: Theme.accent
+                            font.pixelSize: 16
+                            font.bold: true
+                        }
+                        MouseArea {
+                            id: itemMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: !entry.modelData.separator && !entry.modelData.disabled
+                            onClicked: { const t = menu.target; menu.target = null; entry.modelData.run(t); }
+                        }
+                    }
+                }
+            }
         }
     }
 }

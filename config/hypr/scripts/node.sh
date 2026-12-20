@@ -11,9 +11,11 @@
 #                         pointer crosses (bspwm move_client); floating windows just move
 #   to-desktop ADDR SEL   bspc node ADDR -d SEL: inserted beside that desktop's focused window
 #   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
+#   NODE_ADDR=0x... node.sh close|flag NAME   act on that window instead of the focused one
+#                         (the overview's close button and right-click menu)
 source "$(dirname "$0")/bsp-lib.sh"
 cmd="${1:-}"; arg="${2:-}"
-addr=$(active_addr)
+addr=${NODE_ADDR:-$(active_addr)}
 
 # swapped windows trade places in the dwindle tree: mirror that in bspwmd's split log
 log_swap() {
@@ -57,7 +59,7 @@ to-desktop)
 close)
     [ -n "$addr" ] || exit 0
     has_tag "$addr" locked && exit 0
-    dispatch killactive
+    if [ -n "${NODE_ADDR:-}" ]; then dispatch closewindow "address:$addr"; else dispatch killactive; fi
     ;;
 
 flag)
