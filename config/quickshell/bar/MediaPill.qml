@@ -22,7 +22,7 @@ Scope {
     readonly property bool landscape: modelData.width >= modelData.height
     readonly property var player: Player.player
     readonly property bool cardShown: Popups.media && Popups.mediaScreen === modelData.name
-    readonly property int edge: Math.round(modelData.width * 0.025)  // mirrors hdbar-left's 2.5 %
+    readonly property int edge: Math.round(modelData.width * 0.05)   // mirrors hdbar-left's 5 %
 
     function clip(s: string, n: int): string { return s.length > n ? s.slice(0, n) + "..." : s; }
 

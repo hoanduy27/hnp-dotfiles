@@ -28,7 +28,7 @@ The bspwm session stays installed and selectable in GDM.
 | plank | `config/quickshell/Dock.qml` (same dock settings) |
 | `hyperwork-caps.sh` | per-device `kb_options = caps:super` |
 | xinput middle-click disable | `misc:middle_click_paste = false` |
-| rofi media popup + xdotool tick loop | media pill (top right) + details card (`bar/MediaPill.qml`, `popups/MediaCard.qml`) |
+| rofi media popup + xdotool tick loop | media pill (bottom) + details card (`bar/MediaPill.qml`, `popups/MediaCard.qml`) |
 
 ### Bar
 
@@ -45,9 +45,9 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 
 | Window | Position | Modules |
 |---|---|---|
-| left | top, from 2.5 % to the center bar (at most 35 %) | notification · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper) · workspaces · window class |
+| left | top, from 5 % to the center bar (at most 35 %) | notification · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper) · workspaces · window class |
 | center | top, right-aligned, ends 8 px before the status pills; starts at 35 % or further left when its modules need the room | backlight · memory · cpu · filesystem · battery · power |
-| status pills | top right, ending at 97.5 %, one pill each, 6 px apart; the center bar ends 24 px before them; the group keeps its widest width so the bars don't shift as numbers change | wifi · bluetooth · volume (were in the center / bottom bars). Bluetooth is live from BlueZ: `󰂱 <device> (battery %)`, `󰂯 _no device_`, `󰂲 off` in grey (on = any of the controllers is on; the card's switch powers all of them); right-click cycles connected devices |
+| status pills | top right, ending at 95 %, one pill each, 6 px apart; the center bar ends 24 px before them; the group keeps its widest width so the bars don't shift as numbers change | wifi · bluetooth · volume (were in the center / bottom bars). Bluetooth is live from BlueZ: `󰂱 <device> (battery %)`, `󰂯 _no device_`, `󰂲 off` in grey (on = any of the controllers is on; the card's switch powers all of them); right-click cycles connected devices |
 | media pill | bottom, centred at 75 % (halfway between the middle and the right edge); 19 px stay reserved at the bottom even with no player, so windows don't jump; the card opens above it | see below |
 
 The polybar `custom/script` modules (`bluetooth.sh` on portrait bars, `cava.sh`,
