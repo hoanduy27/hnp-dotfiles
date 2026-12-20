@@ -169,7 +169,7 @@ emulated by `config/hypr/scripts`. All sxhkd bindings are bound:
 | `super + tab` (was: phone-app switch, now `super + shift + tab`) | Windows' Task View: toggles the window overview (stays open, unlike the super tap). |
 | sticky + tiled | Hyprland pins only floating windows: tiling a pinned window (scratchpad, bar popups) swaps the pin for the `sticky` tag, which `bspwmd.sh` moves along with the desktop; floating it pins it again. |
 | `super + space` (ibus engine switcher) | `im-switch.sh` on fcitx5 (see *Input method*): most recent first like ibus. A press goes back to the previous input method, presses within 0.4 s go further down the list; fcitx5's popup names the new one. |
-| `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others |
+| `super + m` (monocle) | `monocle.sh`: the focused window is kept maximized over the others. `gapless_monocle` is `env = HNP_GAPLESS_MONOCLE,true` in `hyprland.conf` (`false` keeps the 1 px window gap); at runtime `hyprctl keyword env HNP_GAPLESS_MONOCLE,false`, applied the next time a desktop enters monocle |
 | `super + [`, `]`, scroll, `ctrl + alt + ←/→` | `ws-cycle.sh`: previous/next desktop of the monitor, in creation order, wrapping |
 
 `desktops.sh` replaces `dynamic-desktops.sh` and the desktop part of
