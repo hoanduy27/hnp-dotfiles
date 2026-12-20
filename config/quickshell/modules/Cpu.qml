@@ -16,8 +16,8 @@ Module {
     readonly property int cells: 3
     readonly property int filled: Math.min(cells, Math.floor(Sys.cpuLoad * cells / 100 + 0.5))
     leftAction: () => vertical ? Quickshell.execDetached(["alacritty", "-e", "htop"]) : Theme.popupTerm(["htop"])
-    BarText { size: root.size; color: Theme.primary; text: "\uf4bc " }   // polybar format-prefix
-    BarText { size: root.size; text: Sys.cpuSum + "% " }
-    BarText { size: root.size; color: "#a3be8c"; text: "▰".repeat(root.filled) }
-    BarText { size: root.size; text: "▱".repeat(root.cells - root.filled) }
+    BarText { size: root.size; color: Theme.primary; label: "\uf4bc " }   // polybar format-prefix
+    BarText { size: root.size; label: Sys.cpuSum + "% " }
+    BarText { size: root.size; color: "#a3be8c"; label: "▰".repeat(root.filled) }
+    BarText { size: root.size; label: "▱".repeat(root.cells - root.filled) }
 }

@@ -32,12 +32,13 @@ The bspwm session stays installed and selectable in GDM.
 
 Three windows per monitor, same geometry, colours (`#005550` teal, `#55555599`)
 and fonts as polybar. polybar's `font-0/1/2` fallback chain (Tahoma → Ubuntu
-Nerd Font → Noto Sans CJK JP) is a fontconfig rule,
-`config/fontconfig/conf.d/60-hnp-bar-fallback.conf`, because QML fonts have one
-family. picom's treatment of the bars and the dock is kept: 10 px corners,
-0.85 opacity, background blur over the whole rounded bar (Hyprland
-`layerrule` with `ignore_alpha`, and an all but invisible fill in
-`bar/Rounded.qml` so the transparent bar background is blurred as picom did). The bars reserve
+Nerd Font → Noto Sans CJK JP) is applied per glyph: `modules/BarText.qml` draws
+each run as rich text with that CSS `font-family` list (QML's `font.family`
+takes one family, and Qt's own fallback took the Nerd Font icons from
+JetBrainsMono NL and Nimbus Sans: narrower icons, a different RAM glyph). The
+fontconfig rule `config/fontconfig/conf.d/60-hnp-bar-fallback.conf` gives other
+Qt text the same order. The bars and the dock keep picom's 10 px corners and
+0.85 opacity; there is no blur behind the bars, they are only dimmed. The bars reserve
 19 px (top) and 16 px (bottom), bspwm's padding:
 
 | Window | Position | Modules |

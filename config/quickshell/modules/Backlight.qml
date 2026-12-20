@@ -18,7 +18,7 @@ Module {
     scrollDownAction: () => Quickshell.execDetached(["brightnessctl", "set", "10%-"])
     BarText {
         size: root.size
-        text: root.ramp[Math.min(6, Math.floor(root.pct * 7 / 100))] + " / "
+        label: root.ramp[Math.min(6, Math.floor(root.pct * 7 / 100))] + " / "
               + "󰌵".repeat(root.filled) + "󰌶".repeat(root.cells - root.filled)
     }
 }

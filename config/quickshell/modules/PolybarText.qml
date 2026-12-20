@@ -36,7 +36,7 @@ Row {
             BarText {
                 id: seg
                 size: root.size
-                text: modelData.t
+                label: modelData.t
                 color: modelData.fg !== "" ? modelData.fg : root.fg
             }
         }

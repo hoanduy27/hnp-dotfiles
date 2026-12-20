@@ -8,5 +8,5 @@ Module {
     color: Theme.white
     padding: 2
     leftAction: () => Quickshell.execDetached([Theme.scripts + "/popup-powermenu.sh", "--popup"])
-    BarText { size: root.size; color: Theme.success; text: "⏻" }
+    BarText { size: root.size; color: Theme.success; label: "⏻" }
 }

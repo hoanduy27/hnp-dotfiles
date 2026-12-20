@@ -29,7 +29,7 @@ Module {
     BarText {
         size: root.size
         color: root.vertical && root.mode === "low" ? Theme.urgent : Theme.white
-        text: root.mode === "full" ? "󱈏"
+        label: root.mode === "full" ? "󱈏"
             : root.mode === "charging" ? root.charging[root.frame] + " " + root.cap + "%"
             : root.mode === "low" ? "󱃌 " + root.cap + "%"
             : root.ramp[root.rampIndex] + " " + root.cap + "%"

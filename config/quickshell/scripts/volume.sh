@@ -9,4 +9,9 @@ show() {
     echo "${pct:-0} ${db:--inf} ${m:-no}"
 }
 show
-pactl subscribe 2>/dev/null | grep --line-buffered -E "on (sink|server) " | while read -r _; do show; done
+# loop in this shell, pactl with PDEATHSIG: Quickshell SIGKILLs only this process on a
+# reload, and a pipeline here left "pactl subscribe" and the loop running after it
+re='on (sink|server) '
+while read -r line; do
+    [[ $line =~ $re ]] && show
+done < <(exec setpriv --pdeathsig TERM pactl subscribe 2>/dev/null)

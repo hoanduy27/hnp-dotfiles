@@ -1,6 +1,8 @@
 #!/bin/bash
 
-stdbuf -oL /usr/bin/dbus-monitor --session "interface='org.freedesktop.Notifications',member='NotificationClosed'" 2>/dev/null |
+# The loop runs in this shell and dbus-monitor gets PDEATHSIG: Quickshell SIGKILLs only
+# this process on a reload, and a pipeline here used to leave dbus-monitor and the loop
+# behind (one more pair per reload).
 while read -r line; do
     case "$line" in
         *member=NotificationClosed*)
@@ -16,4 +18,4 @@ while read -r line; do
             fi
             ;;
     esac
-done
+done < <(exec setpriv --pdeathsig TERM stdbuf -oL /usr/bin/dbus-monitor --session "interface='org.freedesktop.Notifications',member='NotificationClosed'" 2>/dev/null)

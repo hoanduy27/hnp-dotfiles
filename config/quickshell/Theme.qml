@@ -22,6 +22,8 @@ Singleton {
     readonly property color accent: "#7AE2CF"     // bspwm focused border
 
     readonly property string font: "Tahoma"
+    // polybar font-0/1/2 as a CSS family list for BarText (see modules/BarText.qml)
+    readonly property string fontList: "Tahoma, 'Ubuntu Nerd Font', 'Noto Sans CJK JP'"
     readonly property string iconFont: "Ubuntu Nerd Font"
 
     // polybar "padding = N" is N spaces of font-0

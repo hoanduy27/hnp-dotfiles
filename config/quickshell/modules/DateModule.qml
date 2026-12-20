@@ -11,5 +11,5 @@ Module {
     padding: 2
     leftAction: vertical ? null : () => Quickshell.execDetached([Theme.scripts + "/calendar.sh", "--popup"])
     SystemClock { id: clock; precision: SystemClock.Minutes }
-    BarText { size: root.size; color: Theme.black; text: Qt.formatDateTime(clock.date, "MMM dd, HH:mm") }
+    BarText { size: root.size; color: Theme.black; label: Qt.formatDateTime(clock.date, "MMM dd, HH:mm") }
 }

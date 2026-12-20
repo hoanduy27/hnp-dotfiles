@@ -9,5 +9,5 @@ Module {
     property color fg: Theme.white
     color: Theme.background
     padding: 2
-    BarText { size: root.size; text: root.icon; color: root.fg }
+    BarText { size: root.size; label: root.icon; color: root.fg }
 }

@@ -58,7 +58,7 @@ Row {
             BarText {
                 id: glyph
                 size: root.size
-                text: root.vertical
+                label: root.vertical
                       ? (cell.focused ? cell.modelData.index + " | " + (cell.ws ? cell.ws.toplevels.values.length : 0) + " 󱇛"
                                       : String(cell.modelData.index))
                       : cell.focused ? "󰮯" : (cell.ws && (cell.ws.urgent || cell.occupied)) ? "•" : "\ueefe"   // label-empty
