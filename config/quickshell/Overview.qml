@@ -16,6 +16,9 @@ import qs.services
 // desktop, Esc / click outside / super = close.
 // Keys: arrows = select a desktop (on to the next monitor at the edge), ctrl + arrows =
 // select a window of that desktop, Enter = go to the selection.
+// Typing searches apps, like GNOME: the desktops give way to the matching apps (name,
+// then keywords / description), arrows pick one, Enter or a click launches it, Esc
+// clears the search (Esc again closes). A real text field, so fcitx5 input works.
 PanelWindow {
     id: root
     required property var modelData
@@ -101,6 +104,47 @@ PanelWindow {
         return icon.startsWith("/") ? "file://" + icon : Quickshell.iconPath(icon, "application-x-executable");
     }
 
+    // ── app search ──────────────────────────────────────────────────────────────
+    property string query: ""
+    readonly property bool searching: query.trim() !== ""
+    property int resultSel: 0
+    // best first: name starts with it, a word of the name does, the name contains it,
+    // generic name / keywords, then description / id
+    readonly property var results: {
+        const q = root.query.trim().toLowerCase();
+        if (!q) return [];
+        const out = [], seen = {};
+        for (const e of DesktopEntries.applications.values) {
+            if (e.noDisplay || seen[e.id]) continue;
+            seen[e.id] = true;
+            const name = (e.name || "").toLowerCase();
+            let s = -1;
+            if (name.startsWith(q)) s = 0;
+            else if (name.split(/[\s\-_.]+/).some(w => w.startsWith(q))) s = 1;
+            else if (name.includes(q)) s = 2;
+            else if ((e.genericName || "").toLowerCase().includes(q)
+                     || (e.keywords || []).some(k => k.toLowerCase().startsWith(q))) s = 3;
+            else if ((e.comment || "").toLowerCase().includes(q) || (e.id || "").toLowerCase().includes(q)) s = 4;
+            if (s >= 0) out.push({ e: e, s: s });
+        }
+        out.sort((a, b) => a.s - b.s || a.e.name.localeCompare(b.e.name));
+        return out.slice(0, 24).map(x => x.e);
+    }
+    onResultsChanged: resultSel = 0
+    function entryIcon(e: var): string {
+        const icon = e && e.icon ? e.icon : "application-x-executable";
+        return icon.startsWith("/") ? "file://" + icon : Quickshell.iconPath(icon, "application-x-executable");
+    }
+    function launch(e: var): void {
+        if (!e) return;
+        Overview.close();
+        e.execute();
+    }
+    Connections {
+        target: Overview
+        function onOpenChanged(): void { search.text = ""; if (Overview.open) search.forceActiveFocus(); }
+    }
+
     Rectangle {
         anchors.fill: parent
         color: Qt.rgba(0.04, 0.05, 0.06, 0.55)   // over Hyprland's blur (layerrule hnp-overview-still)
@@ -126,20 +170,127 @@ PanelWindow {
             acc = 0;
         }
     }
+    // the search field holds the keyboard all the time: typing searches, the overview's
+    // own keys are handled here first
+    Rectangle {
+        id: searchBox
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 14 }
+        width: 420; height: 34; radius: 17
+        color: Qt.rgba(1, 1, 1, search.activeFocus && root.searching ? 0.16 : 0.10)
+        border.width: root.searching ? 1 : 0
+        border.color: Theme.accent
+        Text {
+            id: glass
+            anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+            text: "󰍉"; color: Qt.rgba(1, 1, 1, 0.6)
+            font.family: Theme.iconFont; font.pointSize: 12
+        }
+        TextInput {
+            id: search
+            anchors { left: glass.right; leftMargin: 10; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            focus: true
+            color: Theme.white
+            selectionColor: Theme.accent
+            font.family: Theme.fontList; font.pointSize: 11
+            clip: true
+            onTextChanged: root.query = text
+            Text {
+                visible: search.text === "" && search.preeditText === ""
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Type to search apps"
+                color: Qt.rgba(1, 1, 1, 0.45)
+                font: search.font
+            }
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Escape) {
+                    if (search.text !== "") search.text = ""; else Overview.close();
+                    e.accepted = true;
+                    return;
+                }
+                const d = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] }[e.key];
+                const enter = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
+                if (root.searching) {
+                    // arrows walk the results grid, Enter launches
+                    if (d) {
+                        const n = root.results.length, c = results.cols;
+                        if (n) root.resultSel = Math.max(0, Math.min(n - 1, root.resultSel + d[0] + d[1] * c));
+                        e.accepted = true;
+                    } else if (enter) {
+                        root.launch(root.results[root.resultSel]);
+                        e.accepted = true;
+                    }
+                    return;
+                }
+                // arrows = desktops, ctrl + arrows = windows of the selected desktop, Enter = go
+                if (d) {
+                    if (e.modifiers & Qt.ControlModifier) Overview.navWin(d[0], d[1]);
+                    else Overview.navDesk(d[0], d[1]);
+                    e.accepted = true;
+                } else if (enter) {
+                    Overview.activate();
+                    e.accepted = true;
+                }
+            }
+        }
+    }
+
+    // ── app results ──────────────────────────────────────────────────────────────
     Item {
-        anchors.fill: parent
-        focus: true
-        Keys.onEscapePressed: Overview.close()
-        // arrows = desktops, ctrl + arrows = windows of the selected desktop, Enter = go
-        Keys.onPressed: e => {
-            const d = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] }[e.key];
-            if (d) {
-                if (e.modifiers & Qt.ControlModifier) Overview.navWin(d[0], d[1]);
-                else Overview.navDesk(d[0], d[1]);
-                e.accepted = true;
-            } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                Overview.activate();
-                e.accepted = true;
+        id: results
+        anchors { fill: parent; margins: 60; topMargin: 80 }
+        visible: root.searching
+        readonly property real tile: 112
+        readonly property real gap: 12
+        readonly property int cols: Math.max(1, Math.min(8, Math.floor((width + gap) / (tile + gap))))
+        Text {
+            visible: root.results.length === 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 40
+            text: "No apps match “" + root.query.trim() + "”"
+            color: Qt.rgba(1, 1, 1, 0.6)
+            font.family: Theme.fontList; font.pointSize: 12
+        }
+        Grid {
+            anchors.horizontalCenter: parent.horizontalCenter
+            columns: results.cols
+            spacing: results.gap
+            Repeater {
+                model: root.results
+                Rectangle {
+                    id: tile
+                    required property var modelData
+                    required property int index
+                    readonly property bool sel: index === root.resultSel
+                    width: results.tile; height: results.tile; radius: 14
+                    color: sel ? Qt.rgba(1, 1, 1, 0.18) : tm.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                    border.width: sel ? 1 : 0
+                    border.color: Theme.accent
+                    Image {
+                        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 14 }
+                        width: 52; height: 52
+                        sourceSize: Qt.size(104, 104)
+                        source: root.entryIcon(tile.modelData)
+                        asynchronous: true
+                    }
+                    Text {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6; bottomMargin: 8 }
+                        horizontalAlignment: Text.AlignHCenter
+                        text: tile.modelData.name
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        wrapMode: Text.WordWrap
+                        color: Theme.white
+                        font.family: Theme.fontList; font.pointSize: 9
+                    }
+                    MouseArea {
+                        id: tm
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: root.resultSel = tile.index
+                        onClicked: root.launch(tile.modelData)
+                    }
+                }
             }
         }
     }
@@ -149,6 +300,7 @@ PanelWindow {
         id: area
         anchors.fill: parent
         anchors.margins: 60
+        visible: !root.searching           // the app results take its place
 
         readonly property int n: Math.max(1, root.desktops.length)
         readonly property real gap: 28
