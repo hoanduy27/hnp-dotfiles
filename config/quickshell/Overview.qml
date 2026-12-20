@@ -5,7 +5,8 @@ import Quickshell.Hyprland
 import qs
 import qs.services
 
-// Window overview, one per monitor (tap super): every desktop of this monitor as a
+// Window overview, one per monitor (tap super): every desktop of this monitor that
+// has windows as a
 // small copy of the screen, its windows at their real tiled positions as live
 // previews. Click a window = focus it, middle-click = close it, click a desktop =
 // go there; scroll = previous/next desktop; Esc / click outside / super = close.
@@ -24,7 +25,8 @@ PanelWindow {
     readonly property HyprlandMonitor hmon: Hyprland.monitorFor(modelData)
     readonly property string monName: hmon ? hmon.name : ""
     readonly property string current: hmon && hmon.activeWorkspace ? hmon.activeWorkspace.name : ""
-    readonly property var desktops: Overview.desktopsOn(monName)
+    // only desktops that have windows
+    readonly property var desktops: Overview.desktopsOn(monName).filter(d => root.windowsOf(d).length > 0)
     readonly property string scripts: Theme.hyprScripts
     // logical size and position of this monitor (window `at` is in global logical pixels)
     readonly property real monW: modelData.width
@@ -78,6 +80,15 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: Overview.close()
+    }
+
+    Text {
+        visible: root.desktops.length === 0
+        anchors.centerIn: parent
+        text: "No windows on this monitor"
+        color: Theme.disabled
+        font.family: Theme.fontList
+        font.pixelSize: 18
     }
 
     // ── grid of desktops, each a scaled copy of the monitor ───────────────────────
@@ -140,15 +151,6 @@ PanelWindow {
                         onClicked: { root.goTo(desk.modelData); Overview.close(); }
                     }
 
-                    Text {
-                        visible: desk.wins.length === 0
-                        anchors.centerIn: parent
-                        text: "empty"
-                        color: Theme.disabled
-                        font.family: Theme.fontList
-                        font.pixelSize: 13
-                    }
-
                     Repeater {
                         model: desk.wins
                         Item {
@@ -204,7 +206,7 @@ PanelWindow {
                     anchors.top: thumb.bottom
                     anchors.topMargin: 8
                     anchors.horizontalCenter: thumb.horizontalCenter
-                    text: desk.modelData + (desk.wins.length ? "  ·  " + desk.wins.length : "")
+                    text: desk.modelData + "  ·  " + desk.wins.length
                     color: desk.isCurrent ? Theme.accent : Theme.foreground
                     font.family: Theme.fontList
                     font.pixelSize: 14
