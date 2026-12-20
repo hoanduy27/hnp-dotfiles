@@ -71,8 +71,13 @@ PanelWindow {
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
     }
-    function goTo(name: string): void {
-        root.onMonitor(root.scripts + "/desktops.sh focus '" + name.replace(/'/g, "") + "'");
+    // go to a desktop / window: through Overview.activate(), which acts after the overview
+    // has closed (while it holds the keyboard, Hyprland would hand focus straight back)
+    function pick(desk: string, addr: string): void {
+        Overview.selMon = root.monName;
+        Overview.selDesk = desk;
+        Overview.selWin = addr;
+        Overview.activate();
     }
     function windowsOf(name: string): var { return Overview.windowsOn(name); }
     function iconFor(appId: string): string {
@@ -188,7 +193,7 @@ PanelWindow {
                         id: deskMouse
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { root.goTo(desk.modelData); Overview.close(); }
+                        onClicked: root.pick(desk.modelData, "")
                     }
 
                     Text {
@@ -272,8 +277,7 @@ PanelWindow {
                                     }
                                     if (!containsMouse) return;
                                     if (mouse.button === Qt.MiddleButton) { Hyprland.dispatch("closewindow " + addr); return; }
-                                    Hyprland.dispatch("focuswindow " + addr);
-                                    Overview.close();
+                                    root.pick(desk.modelData, win.modelData.address);
                                 }
                             }
                         }
