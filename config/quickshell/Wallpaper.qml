@@ -3,8 +3,9 @@ import Quickshell
 import Quickshell.Wayland
 import qs.services
 
-// Background layer: a random image per monitor (feh --bg-fill --randomize),
-// swapped at once when the next image has loaded, as feh replaced the root pixmap.
+// Background layer: a random image per monitor (feh --bg-fill --randomize). When the
+// next image has loaded it fades in on top of the current one, which stays fully
+// drawn underneath, so the fade never dips through black.
 PanelWindow {
     id: root
     required property var modelData
@@ -15,7 +16,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "hnp-wallpaper"
 
-    property bool showA: true
+    property bool showA: true   // which image is (or is becoming) the visible one
 
     Connections {
         target: Wallpapers
@@ -26,14 +27,32 @@ PanelWindow {
         }
     }
 
+    function fadeIn(img: Image, other: Image): void {
+        fade.stop();
+        other.opacity = 1;      // a fade cut short: the old image shows fully underneath
+        other.z = 0;
+        img.z = 1;
+        img.opacity = 0;
+        fade.target = img;
+        fade.start();
+        root.showA = img === a;
+    }
+
+    NumberAnimation {
+        id: fade
+        property: "opacity"
+        from: 0; to: 1
+        duration: 800
+        easing.type: Easing.InOutQuad
+    }
+
     Image {
         id: a
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
-        opacity: root.showA ? 1 : 0
-        onStatusChanged: if (status === Image.Ready && source != "" && !root.showA) root.showA = true
+        onStatusChanged: if (status === Image.Ready && source != "" && !root.showA) root.fadeIn(a, b)
     }
     Image {
         id: b
@@ -41,7 +60,6 @@ PanelWindow {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
-        opacity: root.showA ? 0 : 1
-        onStatusChanged: if (status === Image.Ready && source != "" && root.showA) root.showA = false
+        onStatusChanged: if (status === Image.Ready && source != "" && root.showA) root.fadeIn(b, a)
     }
 }

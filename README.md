@@ -18,7 +18,7 @@ The bspwm session stays installed and selectable in GDM.
 | polybar (`hdbar-left`, `hdbar-center`, `hdbar-bottom`) | Quickshell (`config/quickshell`) |
 | `dynamic-desktops.sh` + `monitor-hotplug.sh` desktops | `hypr/scripts/desktops.sh` (creation order, one empty desktop per monitor) |
 | `monitor-hotplug.sh` (externals left of the laptop) | `monitor = , preferred, auto-left, 1` |
-| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, swapped at once like feh) |
+| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, super + alt + w or the bar button; the new image fades in over 0.8 s) |
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) via `hypr/scripts/lock.sh`: a random wallpaper from `~/Pictures/Wallpapers` (JPEG/PNG/WebP; hyprlock cannot read AVIF), blurred and dimmed, with a OneUI-style media pill (round cover | title, artist, time bar, clickable prev/play-pause/next; `hypr/scripts/lock-media.sh`) |
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
 | `clipboard.sh` (xclip polling) | cliphist + rofi (`hypr/scripts/clipboard.sh`) |

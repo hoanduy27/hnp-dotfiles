@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.modules
+import qs.services
 
 // [bar/hdbar-left]: top, width 30 %, offset-x 5 %, offset-y 1, height 18
 // modules-left = notification date configure reload wallpaper xworkspaces xwindow

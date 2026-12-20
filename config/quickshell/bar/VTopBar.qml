@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.modules
+import qs.services
 
 // config_vertical [bar/hdbar-left] for portrait monitors: top, width 98 %,
 // offset-x 1 %, offset-y 1, height 18, Tahoma 10.
