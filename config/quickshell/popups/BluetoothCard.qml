@@ -13,7 +13,9 @@ Column {
     width: 296
     spacing: 6
 
-    readonly property var adapter: Bluetooth.defaultAdapter
+    // two controllers here (built-in + dongle): use the one that is on, so the card isn't
+    // "off" while the other works; with none on, Quickshell's default
+    readonly property var adapter: Bluetooth.adapters.values.find(a => a.enabled) ?? Bluetooth.defaultAdapter
     readonly property bool on: adapter !== null && adapter.enabled
     readonly property var all: Bluetooth.devices.values
     readonly property var known: all.filter(d => d.paired || d.connected)

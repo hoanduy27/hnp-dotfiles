@@ -13,7 +13,6 @@ Singleton {
     function firstLine(text) { const nl = text.indexOf("\n"); return nl < 0 ? text : text.slice(0, nl); }
 
     id: root
-    property string bluetooth: ""
     property string cava: ""
     property string notification: ""
     property string nowplaying: ""
@@ -23,11 +22,6 @@ Singleton {
     }
 
     // tail = true modules
-    Process {
-        running: true
-        command: root.polybarScript("bluetooth.sh")
-        stdout: SplitParser { onRead: (l) => root.bluetooth = l }
-    }
     Process {
         running: true
         command: root.polybarScript("cava.sh")
