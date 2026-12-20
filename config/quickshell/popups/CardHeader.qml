@@ -8,6 +8,8 @@ Item {
     property string icon: ""
     property string title: ""
     property bool checked: false
+    property bool showSwitch: true        // false: a plain section title
+    property string note: ""             // small text right of the title
     property string action: ""            // glyph of an extra button left of the switch
     property bool actionActive: false     // e.g. scanning: spins
     signal toggled
@@ -19,6 +21,7 @@ Item {
         spacing: 8
         Text { text: root.icon; color: Theme.white; font.family: Theme.iconFont; font.pointSize: 13; anchors.verticalCenter: parent.verticalCenter }
         Text { text: root.title; color: Theme.white; font.family: Theme.fontList; font.pointSize: 11; font.bold: true; anchors.verticalCenter: parent.verticalCenter }
+        Text { visible: root.note !== ""; text: root.note; color: Qt.rgba(1, 1, 1, 0.6); font.family: Theme.fontList; font.pointSize: 9; anchors.verticalCenter: parent.verticalCenter }
     }
     Text {
         id: act
@@ -34,6 +37,7 @@ Item {
     }
     Toggle {
         id: sw
+        visible: root.showSwitch
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         checked: root.checked
         onToggled: root.toggled()

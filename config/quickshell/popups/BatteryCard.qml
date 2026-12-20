@@ -1,0 +1,107 @@
+import QtQuick
+import Quickshell
+import qs
+import qs.services
+
+// Battery card (bar battery module), GNOME Settings' Power panel in small:
+//   Power mode, separately on battery and plugged in: Efficient / Balanced / Optimized
+//   (platform profile low-power / balanced / performance, through TLP)
+//   Battery charging: Maximize Charge or Preserve Battery Health (UPower, as GNOME),
+//   and with the latter, where charging stops
+// services/PowerSettings.qml does the work.
+Column {
+    id: root
+    property bool shown: false
+    width: 296
+    spacing: 6
+    onShownChanged: PowerSettings.watching = shown
+
+    readonly property var modes: [
+        { value: "low-power", label: "Efficient" },
+        { value: "balanced", label: "Balanced" },
+        { value: "performance", label: "Optimized" }
+    ]
+    readonly property var limits: [60, 70, 80, 90].map(v => ({ value: v, label: v + "%" }))
+    component Label: Text {
+        leftPadding: 4
+        color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.fontList; font.pointSize: 9
+    }
+    component Choice: Rectangle {
+        id: ch
+        property string title: ""
+        property string subtitle: ""
+        property bool on: false
+        signal clicked
+        width: root.width; height: 40; radius: 8
+        color: m.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : on ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+        Rectangle {        // radio
+            id: dot
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+            width: 16; height: 16; radius: 8
+            color: "transparent"; border.width: 2; border.color: ch.on ? Theme.accent : Qt.rgba(1, 1, 1, 0.4)
+            Rectangle { anchors.centerIn: parent; width: 8; height: 8; radius: 4; color: Theme.accent; visible: ch.on }
+        }
+        Column {
+            anchors { left: dot.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            Text { text: ch.title; color: Theme.white; font.family: Theme.fontList; font.pointSize: 10; font.bold: ch.on }
+            Text { width: parent.width; elide: Text.ElideRight; text: ch.subtitle; color: Qt.rgba(1, 1, 1, 0.6); font.family: Theme.fontList; font.pointSize: 8 }
+        }
+        MouseArea { id: m; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ch.clicked() }
+    }
+
+    CardHeader {
+        icon: PowerSettings.acOnline ? "󰂄" : "󰁹"
+        title: "Battery"
+        note: Sys.batCap + "% · " + (Sys.batStatus === "Not charging" && PowerSettings.protection ? "held at the limit" : Sys.batStatus.toLowerCase())
+        showSwitch: false
+    }
+
+    Label { text: "Power mode on battery" + (PowerSettings.acOnline ? "" : "  (now)") }
+    Segmented {
+        model: root.modes
+        enabled: PowerSettings.helperOk
+        selected: PowerSettings.modeFor(false)
+        onPicked: (v) => PowerSettings.setProfile(false, v)
+    }
+    Label { text: "Power mode plugged in" + (PowerSettings.acOnline ? "  (now)" : "") }
+    Segmented {
+        model: root.modes
+        enabled: PowerSettings.helperOk
+        selected: PowerSettings.modeFor(true)
+        onPicked: (v) => PowerSettings.setProfile(true, v)
+    }
+
+    Rectangle { width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+    Label { text: "Battery charging" }
+    Choice {
+        title: "Maximize Charge"
+        subtitle: "Uses all battery capacity. Degrades batteries more quickly."
+        on: !PowerSettings.protection
+        onClicked: PowerSettings.setProtection(false)
+    }
+    Choice {
+        title: "Preserve Battery Health"
+        subtitle: "Increases battery longevity by maintaining lower charge levels"
+        on: PowerSettings.protection
+        onClicked: PowerSettings.setProtection(true)
+    }
+    Label {
+        visible: PowerSettings.protection
+        text: "Stop charging at  (resumes below " + (PowerSettings.limit - 5) + "%)"
+    }
+    Segmented {
+        visible: PowerSettings.protection
+        model: root.limits
+        enabled: PowerSettings.helperOk
+        selected: PowerSettings.limit
+        onPicked: (v) => PowerSettings.setLimit(v)
+    }
+    Text {
+        visible: !PowerSettings.helperOk
+        width: parent.width
+        leftPadding: 4
+        wrapMode: Text.WordWrap
+        text: "Power mode and the charge limit need root: run scripts/44-hyprland-power.sh once."
+        color: Qt.rgba(1, 1, 1, 0.6); font.family: Theme.fontList; font.pointSize: 8
+    }
+}

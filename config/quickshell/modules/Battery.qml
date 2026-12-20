@@ -1,8 +1,10 @@
 import QtQuick
 import qs
+import qs.popups
 import qs.services
 
-// internal/battery BAT0: full-at 100, low-at 20, charging animation 750 ms
+// internal/battery BAT0: full-at 100, low-at 20, charging animation 750 ms;
+// click = the battery card (power mode, battery charging)
 Module {
     id: root
     property real size: 10
@@ -19,6 +21,7 @@ Module {
     readonly property int rampIndex: cap <= 20 ? 0 : cap >= 100 ? ramp.length - 1
         : Math.min(ramp.length - 1, Math.floor((cap - 20) / 80 * (ramp.length - 2) + 1))
     property int frame: 0
+    leftAction: () => card.open = !card.open
     color: vertical ? Theme.background : mode === "full" || mode === "charging" ? Theme.success
          : mode === "low" ? Theme.urgent : Theme.background
 
@@ -33,5 +36,11 @@ Module {
             : root.mode === "charging" ? root.charging[root.frame] + " " + root.cap + "%"
             : root.mode === "low" ? "󱃌 " + root.cap + "%"
             : root.ramp[root.rampIndex] + " " + root.cap + "%"
+    }
+
+    BarPopup {
+        id: card
+        target: root
+        BatteryCard { x: card.pad; y: card.pad; shown: card.open }
     }
 }

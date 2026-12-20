@@ -6,7 +6,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/scripts/lib.sh"
 
 # This branch: Hyprland + Quickshell on the ThinkPad P15 Gen 1 (Ubuntu 26.04).
-STEPS=(40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy)
+STEPS=(40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy 44-hyprland-power)
 # Steps from the Dell / bspwm + eww branch — only run when named explicitly.
 EXTRA=(00-packages 01-fonts 02-eww 03-deploy 30-rofi-themes
        10-zsh
@@ -30,7 +30,7 @@ resolve() {  # map "02" or "02-eww" to a full step name from STEPS+OPTIONAL
 
 cat <<'BANNER'
   hnp-dotfiles — Hyprland + Quickshell (Ubuntu 26.04 / ThinkPad P15 Gen 1)
-  Steps: 40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy
+  Steps: 40-hyprland-packages 41-quickshell 42-hyprland-gpu 43-hyprland-deploy 44-hyprland-power
   Extra (explicit only): 00..03 bspwm/eww | 10-zsh | 20..23 neovim | 30-rofi-themes
 BANNER
 

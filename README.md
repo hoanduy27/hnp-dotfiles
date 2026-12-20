@@ -47,7 +47,7 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 |---|---|---|
 | left | top, 5 %–35 % | notification · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper) · workspaces · window class |
 | connectivity pills | top, centred; one pill each, 6 px apart; keeps its widest width so it doesn't wobble as wifi speeds change | wifi · bluetooth. Bluetooth is live from BlueZ: `󰂱 <device> (battery %)`, `󰂯 _no device_`, `󰂲 off` in grey (on = any of the controllers is on; the card's switch powers all of them); right-click cycles connected devices |
-| resources | top right, ending at 95 %; keeps its widest width | backlight · memory (GiB) · cpu · filesystem · battery · power |
+| resources | top right, ending at 95 %; keeps its widest width | backlight (click: brightness card: brightness, blue light filter on/off + strength 6500–2500 K via gammastep) · memory (GiB) · cpu · filesystem · battery (click: battery card like GNOME's Power panel: power mode on battery / plugged in, Efficient / Balanced / Optimized = low-power / balanced / performance; Maximize Charge or Preserve Battery Health, and where charging stops: 60–90 %) · power |
 | volume + media | bottom, the pair centred at 75 % (halfway between the middle and the right edge), 6 px apart; 19 px stay reserved at the bottom so windows don't jump when players come and go; the media card opens above its pill | volume · media pill (see below; hidden with no player) |
 
 The polybar `custom/script` modules (`bluetooth.sh` on portrait bars, `cava.sh`,
@@ -146,6 +146,7 @@ git checkout thinkpad-p15/ubuntu2604-hyprland-quickshell
 | 41 | `scripts/41-quickshell.sh` | build Quickshell v0.3.2 from source → `/usr/local` |
 | 42 | `scripts/42-hyprland-gpu.sh` | udev symlinks `/dev/dri/{intel-igpu,nvidia-dgpu}` + `~/.config/hypr/gpu.conf` (`AQ_DRM_DEVICES`): render on Intel, NVIDIA only drives its own ports |
 | 43 | `scripts/43-hyprland-deploy.sh` | link `config/hypr/*`, `config/quickshell`, the bar's fontconfig rule and `config/environment.d/999-hnp-path.conf` into `~/.config` (bspwm/polybar configs untouched) |
+| 44 | `scripts/44-hyprland-power.sh` | gammastep (blue light filter) and `/usr/local/sbin/hnp-power` (from `scripts/system/hnp-power`) with a sudoers entry for exactly it: the battery card's power mode (TLP `PLATFORM_PROFILE_ON_AC/BAT`, `/etc/tlp.d/60-hnp-power.conf`) and charge limit (UPower's `CHARGE_LIMIT`, `/etc/udev/rules.d/61-hnp-charge-limit.rules`) |
 
 Then log out and pick **Hyprland** in GDM.
 

@@ -1,0 +1,52 @@
+#!/bin/bash
+# hnp-power: the root half of the bar's battery card (installed to /usr/local/sbin by
+# scripts/44-hyprland-power.sh; the user may run it through sudo without a password).
+# Only these two things, arguments checked strictly:
+#   hnp-power profile ac|bat low-power|balanced|performance
+#       TLP's PLATFORM_PROFILE_ON_AC / _ON_BAT (/etc/tlp.d/60-hnp-power.conf); applied now
+#   hnp-power limit <50-100>
+#       where charging stops when battery protection is on (GNOME's "Preserve Battery
+#       Health" = UPower, which reads udev's CHARGE_LIMIT; default 75,80). Charging
+#       starts again 5 % below it. Applied now when protection is on.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+conf=/etc/tlp.d/60-hnp-power.conf
+rule=/etc/udev/rules.d/61-hnp-charge-limit.rules
+bat=/sys/class/power_supply/BAT0
+
+die() { echo "hnp-power: $*" >&2; exit 2; }
+
+setkey() {   # key value: replace the key's line in $conf
+    local tmp; tmp=$(mktemp "$conf.XXXX")
+    { [ -f "$conf" ] && grep -v "^$1=" "$conf" || echo "# written by hnp-power (bar battery card)"; } > "$tmp" || true
+    echo "$1=$2" >> "$tmp"
+    chmod 644 "$tmp"; mv "$tmp" "$conf"
+}
+
+case "${1:-}" in
+profile)
+    case "${2:-}" in ac) key=PLATFORM_PROFILE_ON_AC ;; bat) key=PLATFORM_PROFILE_ON_BAT ;; *) die "profile ac|bat <mode>" ;; esac
+    case "${3:-}" in low-power|balanced|performance) ;; *) die "mode is low-power, balanced or performance" ;; esac
+    setkey "$key" "$3"
+    tlp start >/dev/null 2>&1 || true            # re-applies the profile of the current source
+    ;;
+limit)
+    end=${2:-}
+    [[ "$end" =~ ^[0-9]+$ ]] && [ "$end" -ge 50 ] && [ "$end" -le 100 ] || die "limit is 50..100"
+    start=$((end - 5))
+    printf '# written by hnp-power: UPower charge limit (start,end) for "battery protection"\nSUBSYSTEM=="power_supply", KERNEL=="BAT0", ENV{CHARGE_LIMIT}="%s,%s"\n' "$start" "$end" > "$rule"
+    udevadm control --reload
+    udevadm trigger --action=change "$bat" || true
+    # protection on (charging stops before 100): apply now; the order keeps start < end
+    cur=$(cat "$bat/charge_control_end_threshold")
+    if [ "$cur" -lt 100 ]; then
+        if [ "$end" -ge "$cur" ]; then
+            echo "$end" > "$bat/charge_control_end_threshold"; echo "$start" > "$bat/charge_control_start_threshold"
+        else
+            echo "$start" > "$bat/charge_control_start_threshold"; echo "$end" > "$bat/charge_control_end_threshold"
+        fi
+    fi
+    ;;
+*)
+    die "usage: hnp-power profile ac|bat low-power|balanced|performance | limit <50-100>" ;;
+esac
