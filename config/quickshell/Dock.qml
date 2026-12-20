@@ -109,12 +109,19 @@ PanelWindow {
                         width: dock.iconSize; height: dock.iconSize + 10
 
                         Image {
+                            id: icon
                             y: 8
                             width: dock.iconSize; height: dock.iconSize
                             sourceSize: Qt.size(dock.iconSize * 2, dock.iconSize * 2)
                             source: dock.iconFor(item.entry, item.modelData.id)
-                            scale: mouse.containsMouse ? 1.08 : 1.0
-                            Behavior on scale { NumberAnimation { duration: 120 } }
+                            visible: false   // drawn by the ShaderEffect below
+                        }
+                        ShaderEffect {   // plank's hover: lighten 0.2, linear over ITEM_HOVER_DURATION 150 ms (no zoom: zoom-enabled false)
+                            x: icon.x; y: icon.y; width: icon.width; height: icon.height
+                            property variant source: icon
+                            property real lighten: mouse.containsMouse ? 0.2 : 0
+                            Behavior on lighten { NumberAnimation { duration: 150 } }
+                            fragmentShader: Qt.resolvedUrl("shaders/lighten.frag.qsb")
                         }
                         Row {   // running indicators (top edge, like plank at position top)
                             anchors.horizontalCenter: parent.horizontalCenter

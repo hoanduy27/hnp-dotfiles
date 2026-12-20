@@ -4,7 +4,7 @@ import Quickshell.Wayland
 import qs.services
 
 // Background layer: a random image per monitor (feh --bg-fill --randomize),
-// cross-faded on every change.
+// swapped at once when the next image has loaded, as feh replaced the root pixmap.
 PanelWindow {
     id: root
     required property var modelData
@@ -33,7 +33,6 @@ PanelWindow {
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
         opacity: root.showA ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 800; easing.type: Easing.InOutQuad } }
         onStatusChanged: if (status === Image.Ready && source != "" && !root.showA) root.showA = true
     }
     Image {
@@ -43,7 +42,6 @@ PanelWindow {
         asynchronous: true
         sourceSize: Qt.size(root.width, root.height)
         opacity: root.showA ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 800; easing.type: Easing.InOutQuad } }
         onStatusChanged: if (status === Image.Ready && source != "" && root.showA) root.showA = false
     }
 }

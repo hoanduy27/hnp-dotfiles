@@ -18,7 +18,7 @@ The bspwm session stays installed and selectable in GDM.
 | polybar (`hdbar-left`, `hdbar-center`, `hdbar-bottom`) | Quickshell (`config/quickshell`) |
 | `dynamic-desktops.sh` + `monitor-hotplug.sh` desktops | `hypr/scripts/desktops.sh` (creation order, one empty desktop per monitor) |
 | `monitor-hotplug.sh` (externals left of the laptop) | `monitor = , preferred, auto-left, 1` |
-| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, cross-fade) |
+| `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, swapped at once like feh) |
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) |
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
 | `clipboard.sh` (xclip polling) | cliphist + rofi (`hypr/scripts/clipboard.sh`) |
@@ -49,9 +49,31 @@ family. picom's treatment of the bars and the dock is kept: 10 px corners,
 The polybar `custom/script` modules (`bluetooth.sh`, `cava.sh`,
 `notification.sh`, `player-mpris-simple.sh`, power menu, calendar) are reused
 as they are from `config/quickshell/scripts`. Their `%{F..}`/`%{B..}` colour
-tags are rendered by `modules/PolybarText.qml`. On top of that: animated
-widths, hover highlights, workspace indicator transitions, a wallpaper
-cross-fade and popup fade/scale.
+tags are rendered by `modules/PolybarText.qml`. Like polybar, the bar redraws
+at once: no width, colour or hover animations. The dock's hover is plank's: the
+icon lightens by 0.2 over 150 ms (`shaders/lighten.frag`, Cairo ADD), with no zoom
+(`zoom-enabled` is off).
+
+### Animations
+
+`config/picom/picom.conf` as picom 12.5 reads it (a trigger listed twice keeps its
+first script, so `open`/`close` are the slides and the last entry only adds
+`geometry`):
+
+| picom | Hyprland |
+|---|---|
+| open/show: `slide-in` up, 0.3 s, `cubic-bezier(0.24,0.64,0.79,0.98)` | `windowsIn`/`layersIn` `slide top`, same curve and time |
+| close/hide: `slide-out` down, 0.5 s, `cubic-bezier(0.21,0.02,0.76,0.36)` | `windowsOut`/`layersOut` `slide bottom`, same curve and time |
+| `geometry-change` 0.3 s, `cubic-bezier(0.07,0.65,0,1)` | `windowsMove` |
+| desktop switch (bspwm unmaps: hide on the old windows, show on the new) | `workspacesOut`/`workspacesIn` `slidevert top`: always downward, 0.5 s / 0.3 s |
+| opacity-rule focus change: linear fade, `fade-delta 5` | `fadeSwitch` 0.17 s, linear |
+
+Every X window got these: polybar, plank, rofi, dunst, the presel feedback, GTK
+menus. The wallpaper (root window) and border colours never animated, so they
+don't here. picom clips a sliding window to its own box; Hyprland can't, so the
+window slides from the monitor edge and fades on the same curve, which keeps the
+visible amount close to picom's wipe. A window sent to another desktop and xdg
+popups (menus) only fade, as Hyprland has no slide for them.
 
 IPC: `qs ipc call media toggle`, `qs ipc call wallpaper random`.
 
@@ -179,6 +201,8 @@ Where it can still differ:
   desktops on a hidden monitor, so their windows can't be reached until it comes
   back. Here they go to the focused monitor's first desktop instead, by choice:
   the windows stay reachable.
+- Animations: a sliding window isn't clipped to its own box (see Animations),
+  and windows sent to another desktop fade rather than slide.
 - Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
   maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
   `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated

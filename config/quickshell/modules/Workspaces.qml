@@ -65,9 +65,6 @@ Row {
                 color: root.vertical
                       ? (cell.focused || (cell.ws && cell.ws.urgent) ? Theme.white : cell.occupied ? Theme.black : Theme.disabled)
                       : (cell.focused || (cell.ws && (cell.ws.urgent || cell.occupied))) ? Theme.white : Theme.disabled
-                scale: cell.focused ? 1.0 : 0.9
-                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack } }
-                Behavior on color { ColorAnimation { duration: 180 } }
             }
         }
     }

@@ -24,7 +24,7 @@ PanelWindow {
     property int selected: 0
     property bool shown: Popups.media
 
-    visible: shown || fade.running
+    visible: shown   // open/close slide comes from Hyprland's layer animation, as picom slid the rofi popup
     color: "transparent"
     implicitWidth: 675
     implicitHeight: card.implicitHeight
@@ -113,11 +113,6 @@ PanelWindow {
         border.color: "#414868"     // bg3
         focus: true
 
-        opacity: root.shown ? 1 : 0
-        scale: root.shown ? 1 : 0.94
-        Behavior on opacity { NumberAnimation { id: fade; duration: 160; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
-
         Keys.onPressed: (ev) => {
             switch (ev.key) {
             case Qt.Key_Escape: Popups.media = false; break;
@@ -154,7 +149,6 @@ PanelWindow {
                     height: 36
                     radius: 6
                     color: root.selected === index && modelData.action ? "#7AE2CF" : "transparent"
-                    Behavior on color { ColorAnimation { duration: 120 } }
 
                     Row {
                         anchors.centerIn: parent

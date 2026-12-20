@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // One polybar module: a coloured block with padding, click and scroll
-// actions. Width changes animate; clickable blocks get a hover highlight.
+// actions. Like polybar it redraws at once: no width/colour tweens, no hover highlight.
 Rectangle {
     id: root
 
@@ -20,16 +20,6 @@ Rectangle {
     implicitWidth: row.implicitWidth + padding * Theme.padUnit * 2
     width: implicitWidth
     clip: true
-
-    Behavior on implicitWidth { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-    Behavior on color { ColorAnimation { duration: 200 } }
-
-    Rectangle {
-        anchors.fill: parent
-        color: Theme.white
-        opacity: mouse.containsMouse && root.clickable ? 0.14 : 0
-        Behavior on opacity { NumberAnimation { duration: 120 } }
-    }
 
     Row {
         id: row
