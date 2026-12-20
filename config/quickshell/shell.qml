@@ -35,6 +35,7 @@ ShellRoot {
         VBottomBar {}
     }
     PreselFeedback {}
+    SnapPreview {}            // edge snap of floating windows (hypr/scripts/snap.sh)
     Dock {}
     // Windows-style alt + tab switcher (focused monitor)
     Switcher {}
