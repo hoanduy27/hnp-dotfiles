@@ -11,6 +11,8 @@ import qs.services
 // Click a window = focus it, drag it onto another desktop (any monitor) = move it,
 // middle-click = close it, click a desktop = go there, scroll = previous/next
 // desktop, Esc / click outside / super = close.
+// Keys: arrows = select a desktop (on to the next monitor at the edge), ctrl + arrows =
+// select a window of that desktop, Enter = go to the selection.
 PanelWindow {
     id: root
     required property var modelData
@@ -57,6 +59,9 @@ PanelWindow {
             Overview.dropOn = d && d.deskName !== undefined ? d.deskName : "";
         }
     }
+    readonly property var grid: ({ list: root.desktops, cols: area.cols, x: root.monX })
+    onGridChanged: Overview.setGrid(root.monName, root.grid)
+
     function sendTo(win: var, name: string): void {
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
         Quickshell.execDetached([root.scripts + "/node.sh", "to-desktop", "0x" + win.address, sel]);
@@ -110,6 +115,18 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: Overview.close()
+        // arrows = desktops, ctrl + arrows = windows of the selected desktop, Enter = go
+        Keys.onPressed: e => {
+            const d = { [Qt.Key_Left]: [-1, 0], [Qt.Key_Right]: [1, 0], [Qt.Key_Up]: [0, -1], [Qt.Key_Down]: [0, 1] }[e.key];
+            if (d) {
+                if (e.modifiers & Qt.ControlModifier) Overview.navWin(d[0], d[1]);
+                else Overview.navDesk(d[0], d[1]);
+                e.accepted = true;
+            } else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                Overview.activate();
+                e.accepted = true;
+            }
+        }
     }
 
     // ── grid of desktops, each a scaled copy of the monitor ───────────────────────
@@ -146,6 +163,7 @@ PanelWindow {
                 required property int index
                 readonly property string deskName: modelData
                 readonly property bool isCurrent: modelData === root.current
+                readonly property bool isSel: Overview.selMon === root.monName && Overview.selDesk === modelData
                 readonly property bool isDrop: Overview.dragWin !== null && Overview.dropMon === root.monName
                                                && Overview.dropOn === modelData && modelData !== Overview.dragFrom
                 readonly property var wins: root.windowsOf(modelData)
@@ -165,8 +183,9 @@ PanelWindow {
                     clip: true
                     color: desk.isDrop ? Qt.rgba(0.48, 0.89, 0.81, 0.18)
                          : Qt.rgba(1, 1, 1, deskMouse.containsMouse && !Overview.dragWin ? 0.10 : 0.05)
-                    border.width: desk.isCurrent || desk.isDrop ? 3 : 1
-                    border.color: desk.isDrop ? Theme.primary : desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
+                    border.width: desk.isCurrent || desk.isDrop || desk.isSel ? 3 : 1
+                    border.color: desk.isDrop || (desk.isSel && !Overview.selWin) ? Theme.primary
+                                : desk.isCurrent ? Theme.accent : Qt.rgba(1, 1, 1, 0.18)
 
                     // empty part of the desktop: go there
                     MouseArea {
@@ -217,8 +236,9 @@ PanelWindow {
                                 anchors.fill: parent
                                 radius: 6
                                 color: "transparent"
-                                border.width: winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
-                                border.color: winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
+                                readonly property bool sel: desk.isSel && Overview.selWin === win.modelData.address
+                                border.width: sel || winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
+                                border.color: sel ? Theme.primary : winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
                             }
                             opacity: Overview.dragWin === modelData ? 0.35 : 1
                             MouseArea {

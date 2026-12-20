@@ -14,6 +14,11 @@ Singleton {
     function show(): void {
         Popups.closeAll();
         Hyprland.refreshToplevels();      // window sizes/positions for the layout
+        const m = Hyprland.focusedMonitor;
+        root.selMon = m ? m.name : "";
+        root.selDesk = m && m.activeWorkspace ? m.activeWorkspace.name : "";
+        const a = Hyprland.activeToplevel;
+        root.selWin = a && a.workspace && a.workspace.name === root.selDesk ? a.address : "";
         root.open = true;
     }
     function close(): void { root.endDrag(); root.open = false; }
@@ -43,6 +48,81 @@ Singleton {
         onLoaded: { try { root.desktops = JSON.parse(text()); } catch (e) {} }
     }
 
+    // ── keyboard: arrows = desktops (grid, then the next monitor), ctrl + arrows = windows
+    // of the selected desktop, Enter = go there. Each monitor's overview publishes its grid.
+    property string selMon: ""
+    property string selDesk: ""
+    property string selWin: ""           // address (hex, no 0x); "" = the desktop itself
+    property var grids: ({})             // monitor -> { list: [desktop names], cols, x }
+    function setGrid(mon: string, g: var): void {
+        const n = Object.assign({}, root.grids); n[mon] = g; root.grids = n;
+    }
+    function navDesk(dx: int, dy: int): void {
+        const g = root.grids[root.selMon];
+        if (!g || g.list.length === 0) return;
+        let i = Math.max(0, g.list.indexOf(root.selDesk));
+        const col = i % g.cols, row = Math.floor(i / g.cols);
+        root.selWin = "";
+        if (dy) {
+            const j = (row + dy) * g.cols + col;
+            if (row + dy >= 0 && row + dy < Math.ceil(g.list.length / g.cols)) root.selDesk = g.list[Math.min(j, g.list.length - 1)];
+            return;
+        }
+        const nc = col + dx, j = row * g.cols + nc;
+        if (nc >= 0 && nc < g.cols && j < g.list.length) { root.selDesk = g.list[j]; return; }
+        // past the edge: the monitor on that side, same row, its nearest column
+        const mons = Object.keys(root.grids).filter(m => root.grids[m].list.length)
+            .sort((a, b) => root.grids[a].x - root.grids[b].x);
+        const other = mons[mons.indexOf(root.selMon) + dx];
+        if (!other) return;
+        const o = root.grids[other], orow = Math.min(row, Math.ceil(o.list.length / o.cols) - 1);
+        const first = orow * o.cols, last = Math.min(first + o.cols, o.list.length) - 1;
+        root.selMon = other;
+        root.selDesk = o.list[dx > 0 ? first : last];
+    }
+    function windowsOn(name: string): var {
+        const w = Hyprland.workspaces.values.find(x => x.name === name);
+        return w ? w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at) : [];
+    }
+    function navWin(dx: int, dy: int): void {
+        const wins = root.windowsOn(root.selDesk);
+        if (wins.length === 0) return;
+        const cur = wins.find(t => t.address === root.selWin);
+        if (!cur) { root.selWin = (wins.find(t => t.activated) ?? wins[0]).address; return; }
+        const c = t => { const o = t.lastIpcObject; return [o.at[0] + o.size[0] / 2, o.at[1] + o.size[1] / 2]; };
+        const [cx, cy] = c(cur);
+        let best = null, bestD = Infinity;
+        for (const t of wins) {
+            if (t === cur) continue;
+            const [x, y] = c(t);
+            const along = dx ? (x - cx) * dx : (y - cy) * dy;      // distance in the arrow's direction
+            if (along <= 1) continue;
+            const d = along + 2 * Math.abs(dx ? y - cy : x - cx);  // prefer windows in line
+            if (d < bestD) { bestD = d; best = t; }
+        }
+        if (best) root.selWin = best.address;
+    }
+    function activate(): void {
+        root.pendingWin = root.selWin;
+        root.pendingDesk = root.selDesk;
+        root.pendingMon = root.selMon;
+        root.close();
+        activateLater.restart();     // after the overview gives the keyboard back (see Switcher)
+    }
+    property string pendingWin
+    property string pendingDesk
+    property string pendingMon
+    Timer {
+        id: activateLater
+        interval: 60
+        onTriggered: {
+            if (root.pendingWin) Hyprland.dispatch("focuswindow address:0x" + root.pendingWin);
+            else if (root.pendingDesk)
+                Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor \"$1\" >/dev/null && ~/.config/hypr/scripts/desktops.sh focus \"$2\"",
+                                         "sh", root.pendingMon, root.pendingDesk]);
+        }
+    }
+
     // tiling re-layouts raise no event: keep window positions current while open
     Timer {
         interval: 700
@@ -57,6 +137,14 @@ Singleton {
         function toggle(): void { root.toggle(); }
         function open(): void { root.show(); }
         function close(): void { root.close(); }
+        // the overview's keys, for scripts: left|right|up|down, win-left|..., enter
+        function key(k: string): void {
+            const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k.replace(/^win-/, "")];
+            if (k === "enter") root.activate();
+            else if (d && k.startsWith("win-")) root.navWin(d[0], d[1]);
+            else if (d) root.navDesk(d[0], d[1]);
+        }
+        function selection(): string { return root.selMon + " " + root.selDesk + " " + root.selWin; }
         function isOpen(): bool { return root.open; }
     }
 }
