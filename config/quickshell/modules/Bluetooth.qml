@@ -36,8 +36,8 @@ Module {
     }
     readonly property string label: {
         if (!adapters.length) return "󰂲 N/A";
-        if (!anyOn) return "󰂲 off";
-        if (!shown) return "󰂯 no device";
+        if (!anyOn) return "󰂲%{F#707880} off";              // grey, like wifi's "disconnected"
+        if (!shown) return "󰂯 %{I+}no device%{I-}";
         let s = "󰂱 " + alias(shown);
         if (shown.batteryAvailable) s += " (" + Math.round(shown.battery * 100) + "%)";
         if (connected.length > 1) s += " (" + (index % connected.length + 1) + "/" + connected.length + ")";

@@ -2,7 +2,8 @@ import QtQuick
 import qs
 
 // Renders a string containing polybar format tags (%{F#rrggbb} %{F-}
-// %{B#rrggbb} %{B-}) so the bar scripts can be reused unchanged.
+// %{B#rrggbb} %{B-}) so the bar scripts can be reused unchanged. Not polybar: %{I+} ... %{I-}
+// sets italic.
 Row {
     id: root
     property string text: ""
@@ -13,16 +14,17 @@ Row {
 
     function parse(s) {
         const out = [];
-        let fg = "", bg = "transparent", last = 0, m;
+        let fg = "", bg = "transparent", it = false, last = 0, m;
         const re = /%\{([^}]*)\}/g;
         while ((m = re.exec(s)) !== null) {
-            if (m.index > last) out.push({ t: s.slice(last, m.index), fg: fg, bg: bg });
+            if (m.index > last) out.push({ t: s.slice(last, m.index), fg: fg, bg: bg, it: it });
             const tag = m[1];
             if (tag[0] === "F") fg = tag === "F-" ? "" : tag.slice(1);
+            else if (tag[0] === "I") it = tag === "I+";
             else if (tag[0] === "B") bg = tag === "B-" ? "transparent" : tag.slice(1);
             last = re.lastIndex;
         }
-        if (last < s.length) out.push({ t: s.slice(last), fg: fg, bg: bg });
+        if (last < s.length) out.push({ t: s.slice(last), fg: fg, bg: bg, it: it });
         return out;
     }
 
@@ -37,6 +39,7 @@ Row {
                 id: seg
                 size: root.size
                 label: modelData.t
+                italic: modelData.it
                 color: modelData.fg !== "" ? modelData.fg : root.fg
             }
         }

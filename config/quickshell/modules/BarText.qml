@@ -11,6 +11,7 @@ Text {
     id: root
     property real size: 9
     property string label: ""
+    property bool italic: false
 
     function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
@@ -19,6 +20,6 @@ Text {
     font.pointSize: size
     color: Theme.white
     textFormat: Text.RichText
-    text: "<span style=\"white-space:pre; font-family:" + Theme.fontList + "\">" + esc(label) + "</span>"
+    text: "<span style=\"white-space:pre; " + (italic ? "font-style:italic; " : "") + "font-family:" + Theme.fontList + "\">" + esc(label) + "</span>"
     renderType: Text.NativeRendering
 }

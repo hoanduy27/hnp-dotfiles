@@ -8,7 +8,7 @@ Module {
     id: root
     property real size: 9
     property bool vertical: false
-    padding: 2
+    padding: vertical ? 2 : 0     // horizontal: the end padding is drawn below, see the tail
     color: Audio.muted ? Theme.disabled : Theme.background
     readonly property var ramp: ["󰕿 ppp", "󰕿 pp", "󰖀 p", "󰖀 mp", "󰕾 mf", "󰕾 󰀦f", "󰕾 󰀦ff", "󰕾 󰀦fff", "󰕾 󰀦󱐋fff\uf043"]
     // config_vertical: "󰽯<dB> <ramp>", 8 text-only steps, red from step 5, muted = "󰝟"
@@ -23,6 +23,7 @@ Module {
     rightAction: () => Quickshell.execDetached(["pavucontrol"])
     scrollUpAction: () => Audio.setVolume("+2%")
     scrollDownAction: () => Audio.setVolume("-2%")
+    Item { visible: !root.vertical; width: 2 * Theme.padUnit; height: 1 }
     PolybarText {
         size: root.size
         text: root.vertical
@@ -34,4 +35,7 @@ Module {
             : (root.rampColor ? "%{F" + root.rampColor + "}" : "") + root.ramp[root.level] + "%{F-} %{B#1a2e1a} %{F#ffffff} "
               + Audio.decibels + " dB"
     }
+    // the right padding takes the dB segment's colour, so it doesn't end in a strip of the
+    // pill's own background
+    Rectangle { visible: !root.vertical; width: 2 * Theme.padUnit; height: root.height; color: "#1a2e1a" }
 }

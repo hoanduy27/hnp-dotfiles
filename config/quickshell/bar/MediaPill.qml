@@ -88,7 +88,7 @@ Scope {
     StatusPills {
         modelData: scope.modelData
         visible: scope.landscape
-        rightMargin: scope.edge + (pill.visible ? pill.implicitWidth + 8 : 0)
+        rightMargin: scope.edge + (pill.visible ? pill.implicitWidth + 12 : 0)
     }
 
     // a click outside the card (or any other popup) closes it; the pill stays clickable

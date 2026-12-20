@@ -61,7 +61,9 @@ Column {
         checked: root.on
         action: "󰑓"
         actionActive: root.adapter !== null && root.adapter.discovering
-        onToggled: if (root.adapter) root.adapter.enabled = !root.adapter.enabled
+        // every controller at once: toggling only one could switch off the built-in one and
+        // then switch on the dongle, which the paired devices don't know
+        onToggled: { const on = !root.on; for (const a of Bluetooth.adapters.values) a.enabled = on; }
         onActionClicked: if (root.adapter) root.adapter.discovering = !root.adapter.discovering
     }
 
