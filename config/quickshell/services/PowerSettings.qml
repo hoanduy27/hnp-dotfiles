@@ -24,7 +24,8 @@ Singleton {
     property string profileBat: ""
     property int endThreshold: 100
     readonly property bool protection: endThreshold < 100
-    property int limit: 80                      // from the udev rule, else UPower's default
+    property int limit: 80                      // stop charging at: the udev rule, else UPower's default
+    property int startLimit: 75                 // charge again below
 
     function trim(f: var): string { return (f.text() || "").trim(); }
     function refresh(): void {
@@ -38,8 +39,9 @@ Singleton {
         const m1 = c.match(/^PLATFORM_PROFILE_ON_AC=(\S+)/m), m2 = c.match(/^PLATFORM_PROFILE_ON_BAT=(\S+)/m);
         root.profileAc = m1 ? m1[1] : "";
         root.profileBat = m2 ? m2[1] : "";
-        const r = c.match(/CHARGE_LIMIT}="\d+,(\d+)"/);
-        root.limit = r ? parseInt(r[1]) : 80;
+        const r = c.match(/CHARGE_LIMIT}="(\d+),(\d+)"/);
+        root.startLimit = r ? parseInt(r[1]) : 75;
+        root.limit = r ? parseInt(r[2]) : 80;
     }
     // what each source uses: the configured one, else (for the current source) what is set now
     function modeFor(onAc: bool): string {
@@ -52,7 +54,10 @@ Singleton {
         if (onAc) root.profileAc = mode; else root.profileBat = mode;   // shown at once
         root.run(["profile", onAc ? "ac" : "bat", mode]);
     }
-    function setLimit(pct: int): void { root.limit = pct; root.run(["limit", String(pct)]); }
+    function setLimit(end: int, start: int): void {
+        root.limit = end; root.startLimit = start;
+        root.run(["limit", String(end), String(start)]);
+    }
     function setProtection(on: bool): void {
         root.endThreshold = on ? root.limit : 100;                      // shown at once
         upower.command = ["busctl", "call", "--system", "org.freedesktop.UPower",
@@ -80,7 +85,7 @@ Singleton {
         id: upower
         property bool on: false
         // UPower writes its own limit; with the helper, put ours back
-        onExited: { if (on && root.helperOk) root.run(["limit", String(root.limit)]); else root.refresh(); }
+        onExited: { if (on && root.helperOk) root.run(["limit", String(root.limit), String(root.startLimit)]); else root.refresh(); }
     }
     Process {
         running: true

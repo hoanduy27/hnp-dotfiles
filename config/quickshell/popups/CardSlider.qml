@@ -9,6 +9,7 @@ Item {
     property real value: 0
     property string valueText: Math.round(value * 100) + "%"
     signal moved(real v)
+    signal released                       // the drag (or click) ended
     width: parent ? parent.width : 296
     height: 30
     opacity: enabled ? 1 : 0.4
@@ -38,13 +39,14 @@ Item {
             function set(x: real): void { root.moved(Math.max(0, Math.min(1, (x - 4) / track.width))); }
             onPressed: (ev) => set(ev.x)
             onPositionChanged: (ev) => { if (pressed) set(ev.x); }
+            onReleased: root.released()
             onWheel: (ev) => root.moved(Math.max(0, Math.min(1, root.value + (ev.angleDelta.y > 0 ? 0.05 : -0.05))))
         }
     }
     Text {
         id: val
         anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-        width: 38
+        width: Math.max(38, implicitWidth)
         horizontalAlignment: Text.AlignRight
         text: root.valueText; color: Qt.rgba(1, 1, 1, 0.75)
         font.family: Theme.fontList; font.pointSize: 9

@@ -14,14 +14,23 @@ Column {
     property bool shown: false
     width: 296
     spacing: 6
-    onShownChanged: PowerSettings.watching = shown
+    onShownChanged: { PowerSettings.watching = shown; customPicked = false; resetDrag(); }
+    function resetDrag(): void { dragEnd = PowerSettings.limit; dragStart = PowerSettings.startLimit; }
 
     readonly property var modes: [
         { value: "low-power", label: "Efficient" },
         { value: "balanced", label: "Balanced" },
         { value: "performance", label: "Optimized" }
     ]
-    readonly property var limits: [60, 70, 80, 90].map(v => ({ value: v, label: v + "%" }))
+    readonly property var presets: [60, 70, 80, 90]
+    readonly property var limits: presets.map(v => ({ value: v, label: v + "%" })).concat([{ value: "custom", label: "Custom" }])
+    // a preset is "stop at N, charge again below N - 5"; anything else is custom
+    property bool customPicked: false
+    readonly property bool isPreset: presets.includes(PowerSettings.limit) && PowerSettings.startLimit === PowerSettings.limit - 5
+    readonly property bool custom: customPicked || !isPreset
+    // the sliders' values while dragging; sent to the helper when the drag ends
+    property int dragEnd: PowerSettings.limit
+    property int dragStart: PowerSettings.startLimit
     component Label: Text {
         leftPadding: 4
         color: Qt.rgba(1, 1, 1, 0.7); font.family: Theme.fontList; font.pointSize: 9
@@ -87,14 +96,40 @@ Column {
     }
     Label {
         visible: PowerSettings.protection
-        text: "Stop charging at  (resumes below " + (PowerSettings.limit - 5) + "%)"
+        text: "Stop charging at" + (root.custom ? "" : "  (charges again below " + (PowerSettings.limit - 5) + "%)")
     }
     Segmented {
         visible: PowerSettings.protection
         model: root.limits
         enabled: PowerSettings.helperOk
-        selected: PowerSettings.limit
-        onPicked: (v) => PowerSettings.setLimit(v)
+        selected: root.custom ? "custom" : PowerSettings.limit
+        onPicked: (v) => {
+            if (v === "custom") { root.customPicked = true; root.resetDrag(); return; }
+            root.customPicked = false;
+            PowerSettings.setLimit(v, v - 5);
+        }
+    }
+    // custom: stop at 50-100 %, charge again below 0 .. stop - 1 %
+    CardSlider {
+        visible: PowerSettings.protection && root.custom
+        enabled: PowerSettings.helperOk
+        icon: "󰂅"
+        value: (root.dragEnd - 50) / 50
+        valueText: "stop " + root.dragEnd + "%"
+        onMoved: (v) => {
+            root.dragEnd = Math.round(50 + v * 50);
+            if (root.dragStart >= root.dragEnd) root.dragStart = root.dragEnd - 1;
+        }
+        onReleased: PowerSettings.setLimit(root.dragEnd, root.dragStart)
+    }
+    CardSlider {
+        visible: PowerSettings.protection && root.custom
+        enabled: PowerSettings.helperOk
+        icon: "󰂃"
+        value: root.dragStart / Math.max(1, root.dragEnd - 1)
+        valueText: "below " + root.dragStart + "%"
+        onMoved: (v) => root.dragStart = Math.round(v * (root.dragEnd - 1))
+        onReleased: PowerSettings.setLimit(root.dragEnd, root.dragStart)
     }
     Text {
         visible: !PowerSettings.helperOk
