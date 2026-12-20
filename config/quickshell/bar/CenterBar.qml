@@ -25,7 +25,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore   // hdbar-left already reserves the top edge
     WlrLayershell.namespace: "hnp-bar"
     // the whole bar takes input, transparent part included, as polybar's X11 window did:
-    // its empty part runs the bar actions (show-apps, alacritty, previous/next desktop)
+    // its empty part runs the bar actions (overview, alacritty, previous/next desktop)
 
     Rounded {
         BarArea {}

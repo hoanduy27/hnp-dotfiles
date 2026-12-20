@@ -241,7 +241,7 @@ Other parts of the old session:
 - **Portrait monitors** get the `config_vertical` bars (`bar/VTopBar.qml`,
   `bar/VBottomBar.qml`) with that file's module variants.
 - **Bar input** works as polybar's X11 windows: the whole bar takes the pointer,
-  its empty part runs the bar actions (left click show-apps, right click
+  its empty part runs the bar actions (left click the window overview, as a Super tap, right click
   alacritty, wheel previous/next desktop), and a click a module has no action
   for falls through to them.
 - **Dock autohide** uses plank's delays: shown 100 ms after the pointer reaches

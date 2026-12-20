@@ -33,7 +33,7 @@ Rectangle {
         hoverEnabled: true
         cursorShape: root.clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
         // only the buttons this module has actions for: polybar hands any other click
-        // to the bar's own click-left/right (show-apps.sh, alacritty)
+        // to the bar's own click-left/right (overview, alacritty)
         acceptedButtons: (root.leftAction !== null ? Qt.LeftButton : 0)
                        | (root.middleAction !== null ? Qt.MiddleButton : 0)
                        | (root.rightAction !== null ? Qt.RightButton : 0)

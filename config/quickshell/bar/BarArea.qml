@@ -1,17 +1,18 @@
 import QtQuick
 import Quickshell
 import qs
+import qs.services
 
 // Empty-bar actions shared by hdbar-left and hdbar-bottom:
-// click-left = show-apps.sh (rofi window list), click-right = alacritty,
+// click-left = the window overview (as a Super tap; was show-apps.sh, rofi's window
+// list), click-right = alacritty,
 // scroll-up/down = previous/next desktop (wm-left.sh / wm-right.sh).
 MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: (ev) => {
         if (ev.button === Qt.LeftButton)
-            Quickshell.execDetached(["rofi", "-show", "window", "-show-icons",
-                                     "-theme", Theme.home + "/.config/hypr/rofi/show-apps.rasi"]);
+            Overview.toggle();
         else
             Quickshell.execDetached(["alacritty"]);
     }
