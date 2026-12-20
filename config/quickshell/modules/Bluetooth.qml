@@ -8,6 +8,7 @@ Module {
     id: root
     property real size: 9
     property bool vertical: false   // config_vertical: click toggles power, right-click settings
+    property bool popupAbove: true  // the card opens upwards (bottom bar) or downwards (top)
     color: Theme.background
     // click = the bluetooth card (popups/BluetoothCard.qml), middle-click = bluetui
     leftAction: () => vertical ? Feeds.run("bluetooth.sh", ["--toggle"]) : card.open = !card.open
@@ -18,7 +19,7 @@ Module {
     BarPopup {
         id: card
         target: root
-        above: true                      // the bottom bar
+        above: root.popupAbove
         BluetoothCard {
             x: card.pad; y: card.pad
             shown: card.open
