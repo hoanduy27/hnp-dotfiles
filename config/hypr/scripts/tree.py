@@ -134,8 +134,9 @@ def cycle(jump, active, clients):
     here, so they follow the tiled ones in creation order."""
     ws = active["workspace"]["id"]
     on = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["hidden"]]
-    tiled = [c for c in on if not c["floating"]]
-    order = leaves(build(tiled)) if tiled else []
+    tiles = tiled(ws, clients)
+    relink_moved(STATE, tiles)
+    order = leaves(build(tiles)) if tiles else []
     order += [c for c in on if c["floating"]]
     addrs = [c["address"] for c in order]
     if len(addrs) < 2 or active["address"] not in addrs:
@@ -227,6 +228,12 @@ def rebuild(tree, ws, focus, pre=(), first_here=False):
     keep_float_rects([w["address"] for w in leaves(tree)])
     first = leftmost(tree)
     ops = ["dispatch event hnp-rebuild-start", *pre]
+    # a maximized (monocle) or fullscreen window leaves that state while the tree is
+    # remade and gets it back after: bspwm keeps it in the tree all along
+    full = {c["address"]: c["fullscreen"] for c in hypr("clients") if c["fullscreen"]
+            and c["address"] in {w["address"] for w in leaves(tree)}}
+    for a in full:
+        ops += [f"dispatch focuswindow address:{a}", "dispatch fullscreenstate 0 -1"]
     ops += [f"dispatch movetoworkspacesilent special:hnp-move,address:{w['address']}"
             for w in leaves(tree) if w is not first]
     sel = str(ws["id"]) if ws["id"] > 0 else "name:" + ws["name"]
@@ -249,7 +256,13 @@ def rebuild(tree, ws, focus, pre=(), first_here=False):
         place(n["children"][1], b)
 
     place(tree, first)
-    ops += [f"dispatch focuswindow address:{focus}", "dispatch event hnp-rebuild-end"]
+    for a, mode in full.items():
+        if mode == 2:
+            ops += [f"dispatch focuswindow address:{a}", "dispatch fullscreenstate 2 -1"]
+    ops.append(f"dispatch focuswindow address:{focus}")
+    if ws["id"] in monocle_ws() and full.get(focus, 0) != 2:
+        ops.append("dispatch fullscreenstate 1 -1")   # monocle: the focused window maximized
+    ops.append("dispatch event hnp-rebuild-end")
     subprocess.run(["hyprctl", "--batch", ";".join(ops)], capture_output=True)
     ratios = {}
 
@@ -309,6 +322,46 @@ def keep_float_rects(addrs):
                     + ["dispatch event hnp-rebuild-end"])], capture_output=True)
 
 
+def monocle_ws():
+    try:
+        with open(os.path.join(STATE, "monocle")) as f:
+            return {int(l) for l in f if l.strip().lstrip("-").isdigit()}
+    except OSError:
+        return set()
+
+
+def tiled(ws, clients):
+    """The tiled windows of workspace id `ws`. A maximized (monocle) or fullscreen
+    window reports the monitor's geometry, not its place in the tree: that place is
+    the part of the work area the other windows leave free, as dwindle tiles it all."""
+    wins = [dict(c) for c in clients if c["workspace"]["id"] == ws and c["mapped"]
+            and not c["floating"] and not c["hidden"]]
+    full = [w for w in wins if w["fullscreen"]]
+    rest = [w for w in wins if not w["fullscreen"]]
+    if len(full) != 1 or not rest:
+        return wins
+    g = _geom()
+    w = full[0]
+    ax0, ay0, ax1, ay1 = g["area"].get(w["monitor"], (0, 0, 1 << 30, 1 << 30))
+    boxes = [node_box(c) for c in rest]
+    xs = sorted({ax0, ax1, *[b[0] for b in boxes], *[b[2] for b in boxes]})
+    ys = sorted({ay0, ay1, *[b[1] for b in boxes], *[b[3] for b in boxes]})
+    free = [(x0, y0, x1, y1) for x0, x1 in zip(xs, xs[1:]) for y0, y1 in zip(ys, ys[1:])
+            if x1 - x0 > 3 and y1 - y0 > 3 and ax0 <= x0 and x1 <= ax1 and ay0 <= y0 and y1 <= ay1
+            and not any(b[0] <= (x0 + x1) / 2 < b[2] and b[1] <= (y0 + y1) / 2 < b[3] for b in boxes)]
+    if not free:
+        return wins
+    h = (min(f[0] for f in free), min(f[1] for f in free), max(f[2] for f in free), max(f[3] for f in free))
+    bd, gi, go = g["border"], g["in"], g["out"]
+    pad = lambda edge, i: bd + (go[i] if edge else gi[i])
+    x0 = h[0] + pad(abs(h[0] - ax0) <= 1, 3)
+    y0 = h[1] + pad(abs(h[1] - ay0) <= 1, 0)
+    x1 = h[2] - pad(abs(h[2] - ax1) <= 1, 1)
+    y1 = h[3] - pad(abs(h[3] - ay1) <= 1, 2)
+    w["at"], w["size"] = [x0, y0], [x1 - x0, y1 - y0]
+    return wins
+
+
 def can_rebuild(tree):
     def ok(n):
         return "address" in n or (n["axis"] is not None and all(ok(c) for c in n["children"]))
@@ -346,7 +399,7 @@ def resize(handle, dx, dy, active, clients):
         subprocess.run(["hyprctl", "--batch", batch], capture_output=True)
         return
     ws = active["workspace"]["id"]
-    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"] and not c["hidden"]]
+    wins = tiled(ws, clients)
     if len(wins) < 2:
         return
     relink_moved(STATE, wins)
@@ -357,6 +410,8 @@ def resize(handle, dx, dy, active, clients):
     if fence is None:
         return
     w = proxy(fence["children"][0], axis) or proxy(fence["children"][1], axis)
+    if any(c["fullscreen"] for c in wins):
+        w = None   # resizing next to a maximized window: rebuild with the new ratio
     if w is None:  # both halves split again along the axis: no window resizes this fence alone
         tree = with_ratios(path[0])
         bx = [node_box(l) for l in leaves(fence)]
@@ -375,8 +430,8 @@ def rotate(active, clients):
     as bspwm's rotate_tree_rec: every split flips, and a top/bottom split first swaps
     its halves and takes ratio 1 - r. The rotated tree is then rebuilt exactly."""
     ws = active["workspace"]["id"]
-    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"] and not c["hidden"]]
-    if len(wins) < 2 or active["floating"] or any(c["fullscreen"] for c in wins):
+    wins = tiled(ws, clients)
+    if len(wins) < 2 or active["floating"]:
         return
     relink_moved(STATE, wins)
     tree = with_ratios(build(wins))
@@ -404,10 +459,11 @@ def spot(active, clients):
     floating windows in the tree; node.sh puts a window back there when it is tiled
     again. When the sibling is itself split, its window nearest to us is taken."""
     ws = active["workspace"]["id"]
-    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"] and not c["hidden"]]
+    wins = tiled(ws, clients)
     if len(wins) < 2:
         return
     relink_moved(STATE, wins)
+    active = next((w for w in wins if w["address"] == active["address"]), active)
     path = find_path(build(wins), active["address"])
     if not path or path[-2]["axis"] is None:
         return
@@ -424,10 +480,9 @@ def retile(addr, side, ratio, group, active, clients):
     the windows `group` it split before floating, on `side` with `ratio`: bspwm keeps
     floating windows in the tree. Only when those windows still form one subtree."""
     ws = active["workspace"]["id"]
-    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"] and not c["floating"]
-            and not c["hidden"] and c["address"] != addr]
+    wins = [c for c in tiled(ws, clients) if c["address"] != addr]
     me = next((c for c in clients if c["address"] == addr), None)
-    if not me or len(wins) < 2 or any(c["fullscreen"] for c in wins):
+    if not me or len(wins) < 2:
         return
     relink_moved(STATE, wins)
     tree = with_ratios(build(wins))
@@ -462,14 +517,14 @@ def snapshot(clients):
     out = []
     for m in hypr("monitors"):
         ws = m["activeWorkspace"]
-        wins = [c for c in clients if c["workspace"]["id"] == ws["id"] and c["mapped"]
-                and not c["floating"] and not c["hidden"]]
+        wins = tiled(ws["id"], clients)
         relink_moved(STATE, wins)
         tree = with_ratios(build(wins)) if wins else None
         focus = min(wins, key=lambda c: c["focusHistoryID"])["address"] if wins else None
         out.append({"monitor": m["id"], "rect": [m["x"], m["y"], m["x"] + m["width"], m["y"] + m["height"]],
                     "workspace": ws, "tree": tree, "focus": focus,
-                    "fullscreen": any(c["fullscreen"] for c in wins)})
+                    "fullscreen": any(c["fullscreen"] == 2 for c in wins),
+                    "monocle": ws["id"] in monocle_ws()})
     print(json.dumps({"mons": out}))
 
 
@@ -562,8 +617,13 @@ def dropswap(addr, clients):
         if pm is None:
             continue
         if pm["monitor"] == cur:
-            boxes = layout(mons[cur]["tree"], cur)
-            hit = next((a for a, b in boxes.items() if b[0] + 2 <= x < b[2] - 2 and b[1] + 2 <= y < b[3] - 2), None)
+            if pm["fullscreen"]:
+                continue   # over a fullscreen window: not tiled, nothing happens
+            if pm.get("monocle"):
+                hit = pm["focus"]   # every window fills the desktop; the focused one is on top
+            else:
+                boxes = layout(mons[cur]["tree"], cur)
+                hit = next((a for a, b in boxes.items() if b[0] + 2 <= x < b[2] - 2 and b[1] + 2 <= y < b[3] - 2), None)
             if hit is None or hit == addr:
                 continue
             for w in leaves(mons[cur]["tree"]):   # swap_nodes
@@ -572,8 +632,6 @@ def dropswap(addr, clients):
                 elif w["address"] == addr:
                     w["address"] = hit
             continue
-        if pm["fullscreen"]:
-            return False
         old = mons[cur]
         old["tree"] = detach(old["tree"], addr)
         rest = [w["address"] for w in leaves(old["tree"])] if old["tree"] else []
@@ -618,14 +676,11 @@ def main():
     if jump == "resize":
         return resize(sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), active, clients)
     if jump in ("next", "prev"):
-        relink_moved(STATE, [c for c in clients if c["workspace"]["id"] == active["workspace"]["id"]
-                             and c["mapped"] and not c["floating"] and not c["hidden"]])
         return cycle(jump, active, clients)
     if active.get("floating"):
         return
     ws = active["workspace"]["id"]
-    wins = [c for c in clients if c["workspace"]["id"] == ws and c["mapped"]
-            and not c["floating"] and not c["hidden"]]
+    wins = tiled(ws, clients)
     if len(wins) < 2:
         return
     relink_moved(STATE, wins)

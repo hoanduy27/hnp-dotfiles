@@ -35,7 +35,9 @@ and fonts as polybar. polybar's `font-0/1/2` fallback chain (Tahoma → Ubuntu
 Nerd Font → Noto Sans CJK JP) is a fontconfig rule,
 `config/fontconfig/conf.d/60-hnp-bar-fallback.conf`, because QML fonts have one
 family. picom's treatment of the bars and the dock is kept: 10 px corners,
-0.85 opacity, background blur (Hyprland `layerrule`). The bars reserve
+0.85 opacity, background blur over the whole rounded bar (Hyprland
+`layerrule` with `ignore_alpha`, and an all but invisible fill in
+`bar/Rounded.qml` so the transparent bar background is blurred as picom did). The bars reserve
 19 px (top) and 16 px (bottom), bspwm's padding:
 
 | Window | Position | Modules |
@@ -125,7 +127,10 @@ preselection and exact split ratio, in one `hyprctl --batch` (`bspwmd.sh`
 ignores the events in between). Rotation, `node -z` on a fence without a
 neighbouring window, tiling a floating window back next to a whole subtree,
 `super + shift + N` and mouse drags all go through it, so the result is bspwm's
-tree, not dwindle's nearest equivalent.
+tree, not dwindle's nearest equivalent. On a monocle or fullscreen desktop the
+maximized window's place is the area the others leave free; it leaves that
+state during the rebuild and gets it back after, so the hidden tree changes as
+in bspwm.
 
 Mouse (bspwm `pointer_action1/3` with `super`):
 - **`super + drag`** on a tiled window swaps it with each tiled window the
@@ -170,13 +175,9 @@ Where it can still differ:
 - `tree.py` reads the tree from geometry; when several cuts fit (three windows
   side by side), `bspwmd.sh`'s split log decides. A window moved by Hyprland
   itself is relinked to the neighbour it fills a rectangle with.
-- Rebuilds are skipped on a desktop with a fullscreen or monocle window; there
-  Hyprland's own operation is kept.
 - Unplugging a monitor: bspwm (`remove_unplugged_monitors` off) keeps its
   desktops on a hidden monitor, so their windows can't be reached until it comes
   back. Here they go to the focused monitor's first desktop instead.
-- The blur behind the bars and the dock has square corners: Hyprland's layer
-  blur can't be rounded (picom rounds it).
 - Smaller fixes for exactness: bspwm has no maximize, so `suppress_event =
   maximize` stops apps (kitty on Wayland) from maximizing themselves; `gaps_in` is
   `0,1,1,0` for `window_gap 1` (comma-separated: Hyprland reads space-separated

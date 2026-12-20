@@ -86,6 +86,7 @@ PanelWindow {
 
     // picom rounded (corner-radius 10) and faded (inactive-opacity 0.85) the plank window too
     Rounded {
+        blurVeil: false   // picom did not blur plank (blur-background-exclude)
         Item {
             id: content
             width: parent.width
