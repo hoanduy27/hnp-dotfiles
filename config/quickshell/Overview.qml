@@ -84,7 +84,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.04, 0.05, 0.06, 0.82)
+        color: Qt.rgba(0.04, 0.05, 0.06, 0.55)   // over Hyprland's blur (layerrule hnp-overview-still)
     }
     // fade the whole overview in each time it opens
     onVisibleChanged: {
