@@ -10,6 +10,7 @@ import qs.services
 //   Rice      open the Quickshell config in VS Code
 //   Cook      reload the shell
 //   Make up!  a new random wallpaper
+//   Screen    idle: dim / lock / screens off / suspend, plugged in or on battery (a card)
 IconButton {
     id: root
     icon: "󰒓"
@@ -35,6 +36,16 @@ IconButton {
                 icon: "\uf03e"; title: "Make up!"; subtitle: "New wallpaper"
                 onClicked: { menu.open = false; Wallpapers.random(); }
             }
+            CardRow {
+                icon: "󰍹"; title: "Screen"; subtitle: "Dim, lock, screen off, suspend"
+                onClicked: { menu.open = false; screen.open = true; }
+            }
         }
+    }
+
+    BarPopup {
+        id: screen
+        target: root
+        ScreenCard { x: screen.pad; y: screen.pad; shown: screen.open }
     }
 }
