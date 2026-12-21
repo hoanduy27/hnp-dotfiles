@@ -231,7 +231,7 @@ Mouse (bspwm `pointer_action1/3` with `super`):
   desktop shown there, beside that desktop's focused window, and goes on
   swapping there. The trees are taken when `super` goes down, the pointer path
   is recorded from Hyprland's drag start, and the drop replays it.
-- **`super + right drag`** resizes; floating windows move and resize freely.
+- **`super + right drag`** resizes; floating windows move and resize freely. **Dragging a window's border** resizes it too (new; the 2 px border plus 6 px outside it, with a resize cursor; tiled windows move the split): `resize_on_border`.
 - **Floating windows** keep bspwm's floating rectangle: the first time, the
   size the app asked for, centred on its monitor; after that, where they floated
   last.

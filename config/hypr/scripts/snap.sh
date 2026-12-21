@@ -58,7 +58,7 @@ zone() {   # $1 x $2 y, monitors json in $mons
 }
 
 mons=$(hyprctl -j monitors)
-t0=$(date +%s%3N); addr=""; last=""; moving=0; cur=""
+t0=$(date +%s%3N); addr=""; last=""; slast=""; moving=0; cur=""
 while :; do
     [ -f "$STOP" ] && break
     now=$(date +%s%3N)
@@ -66,15 +66,16 @@ while :; do
     [ $((now - t0)) -gt 120000 ] && exit 0
     w=$(hyprctl -j activewindow)
     if [ "$(jq -r '.floating' <<<"$w")" = true ] && [ "$(jq -r '.fullscreen' <<<"$w")" = 0 ]; then
-        a=$(jq -r '.address' <<<"$w"); pos=$(jq -r '"\(.at[0]) \(.at[1])"' <<<"$w")
+        a=$(jq -r '.address' <<<"$w"); pos=$(jq -r '"\(.at[0]) \(.at[1])"' <<<"$w"); sz=$(jq -r '"\(.size[0]) \(.size[1])"' <<<"$w")
         cpos=$(hyprctl -j cursorpos | jq -r '"\(.x) \(.y)"')
-        # a mouse drag moves the window with the pointer (super + arrows moves only the window)
-        if [ "$moving" = 0 ] && [ "$a" = "$addr" ] && [ "$pos" != "$last" ]; then
+        # a mouse drag moves the window with the pointer (super + arrows moves only the window);
+        # its size stays: dragging the left / top border also moves it, but resizes it
+        if [ "$moving" = 0 ] && [ "$a" = "$addr" ] && [ "$pos" != "$last" ] && [ "$sz" = "$slast" ]; then
             read -r x0 y0 <<<"$last"; read -r x1 y1 <<<"$pos"; read -r c0 d0 <<<"$clast"; read -r c1 d1 <<<"$cpos"
             dx=$(( (x1 - x0) - (c1 - c0) )); dy=$(( (y1 - y0) - (d1 - d0) ))
             [ ${dx#-} -le 3 ] && [ ${dy#-} -le 3 ] && moving=1
         fi
-        addr=$a; last=$pos; clast=$cpos
+        addr=$a; last=$pos; clast=$cpos; slast=$sz
     fi
     if [ "$moving" = 1 ]; then
         read -r cx cy < <(hyprctl -j cursorpos | jq -r '"\(.x) \(.y)"')
