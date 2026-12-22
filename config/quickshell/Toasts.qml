@@ -7,7 +7,7 @@ import qs
 import qs.popups
 import qs.services
 
-// Notification toasts, top right of the focused monitor, under the bar (newest on top,
+// Notification toasts, top left of the focused monitor, under the bell (left bar, 5 %) (newest on top,
 // at most 4). Each goes after its timeout (the app's, else 6 s; hovering holds it);
 // critical ones stay until dismissed. They stay in the centre (bell) until dismissed.
 Variants {
@@ -19,8 +19,8 @@ Variants {
         readonly property bool here: Hyprland.focusedMonitor !== null && Hyprland.focusedMonitor.name === modelData.name
         visible: here && Notifs.toasts.length > 0
         color: "transparent"
-        anchors { top: true; right: true }
-        margins { top: 1 + 18 + 6; right: Math.round(modelData.width * 0.05) }
+        anchors { top: true; left: true }
+        margins { top: 1 + 18 + 6; left: Math.round(modelData.width * 0.05) }
         implicitWidth: 340
         implicitHeight: Math.max(1, list.implicitHeight)
         exclusionMode: ExclusionMode.Ignore
