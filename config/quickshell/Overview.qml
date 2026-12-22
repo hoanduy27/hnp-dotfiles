@@ -68,10 +68,17 @@ PanelWindow {
     readonly property var grid: ({ list: root.desktops, cols: area.cols, x: root.monX })
     onGridChanged: Overview.setGrid(root.monName, root.grid)
 
-    function sendTo(win: var, name: string): void {
-        const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
-        Quickshell.execDetached([root.scripts + "/node.sh", "to-desktop", "0x" + win.address, sel]);
+    function sendTo(win: var, name: string): void { Overview.moveTo(win, name); }
+
+    // layout changes glide (desktops appearing / going, windows re-tiled or moved) once the
+    // overview is up; opening lays out at once
+    property bool animate: false
+    Connections {
+        target: Overview
+        function onOpenChanged(): void { root.animate = false; if (Overview.open) animateOn.restart(); }
     }
+    Timer { id: animateOn; interval: 300; onTriggered: root.animate = true }
+    component Glide: NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
 
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
@@ -323,7 +330,7 @@ PanelWindow {
         readonly property real k: thumbW / root.monW          // monitor -> thumbnail scale
 
         Repeater {
-            model: root.desktops
+            model: ScriptModel { values: root.desktops }     // keeps the delegates (and their previews)
             Item {
                 id: desk
                 required property string modelData
@@ -342,11 +349,17 @@ PanelWindow {
                 height: area.thumbH + area.labelH
                 x: (area.width - inRow * area.thumbW - (inRow - 1) * area.gap) / 2 + col * (area.thumbW + area.gap)
                 y: (area.height - area.rows * height - (area.rows - 1) * area.gap) / 2 + row * (height + area.gap)
+                Behavior on x { enabled: root.animate; Glide {} }
+                Behavior on y { enabled: root.animate; Glide {} }
+                // monitor -> thumbnail scale of this desktop, following its (animated) size
+                readonly property real k: thumb.width / root.monW
 
                 Rectangle {
                     id: thumb
                     width: area.thumbW
                     height: area.thumbH
+                    Behavior on width { enabled: root.animate; Glide {} }
+                    Behavior on height { enabled: root.animate; Glide {} }
                     radius: 10
                     clip: true
                     color: desk.isDrop ? Qt.rgba(0.48, 0.89, 0.81, 0.18)
@@ -373,7 +386,7 @@ PanelWindow {
                     }
 
                     Repeater {
-                        model: desk.wins
+                        model: ScriptModel { values: desk.wins }
                         Item {
                             id: win
                             required property var modelData
@@ -381,10 +394,20 @@ PanelWindow {
                             readonly property var cell: desk.spread
                                 ? Overview.spreadRect(index, desk.wins.length, thumb.width, thumb.height, ipc.size[0], ipc.size[1]) : null
                             readonly property var ipc: modelData.lastIpcObject
-                            x: cell ? cell[0] : (ipc.at[0] - root.monX) * area.k
-                            y: cell ? cell[1] : (ipc.at[1] - root.monY) * area.k
-                            width: cell ? cell[2] : Math.max(8, ipc.size[0] * area.k)
-                            height: cell ? cell[3] : Math.max(8, ipc.size[1] * area.k)
+                            // dropped here but not moved yet: centred, at the size it was dragged
+                            readonly property var landing: Overview.isMoving(modelData) ? (() => {
+                                const w = Math.min(Overview.ghostW, thumb.width * 0.7), h = Math.min(Overview.ghostH, thumb.height * 0.7);
+                                return [(thumb.width - w) / 2, (thumb.height - h) / 2, w, h];
+                            })() : null
+                            readonly property var box: landing ?? cell
+                            x: box ? box[0] : (ipc.at[0] - root.monX) * desk.k
+                            y: box ? box[1] : (ipc.at[1] - root.monY) * desk.k
+                            width: box ? box[2] : Math.max(8, ipc.size[0] * desk.k)
+                            height: box ? box[3] : Math.max(8, ipc.size[1] * desk.k)
+                            Behavior on x { enabled: root.animate; Glide {} }
+                            Behavior on y { enabled: root.animate; Glide {} }
+                            Behavior on width { enabled: root.animate; Glide {} }
+                            Behavior on height { enabled: root.animate; Glide {} }
 
                             Rectangle {
                                 anchors.fill: parent
@@ -402,6 +425,9 @@ PanelWindow {
                                 anchors.fill: parent
                                 captureSource: Overview.open ? win.modelData.wayland : null
                                 live: true
+                                // no blank frame: the app icon until the first frame, then a fade
+                                opacity: hasContent ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: 140 } }
                             }
                             Rectangle {   // hover / focus outline
                                 anchors.fill: parent
@@ -490,10 +516,18 @@ PanelWindow {
     }
 
     // the window being dragged follows the pointer, on whichever monitor it is
+    readonly property bool ghostHere: Overview.ghostWin !== null
+        && Overview.dragPos.x >= monX && Overview.dragPos.x < monX + monW
+        && Overview.dragPos.y >= monY && Overview.dragPos.y < monY + monH
     Item {
         id: ghost
-        visible: root.pointerHere
+        visible: root.ghostHere
         z: 100
+        // let go: a short fade and shrink where it was dropped, instead of vanishing
+        opacity: Overview.dragWin ? 1 : 0
+        scale: Overview.dragWin ? 1 : 0.92
+        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         width: Overview.ghostW
         height: Overview.ghostH
         x: Overview.dragPos.x - root.monX - Overview.grab.x * width
@@ -508,8 +542,10 @@ PanelWindow {
         ScreencopyView {
             anchors.fill: parent
             anchors.margins: 2
-            captureSource: Overview.dragWin ? Overview.dragWin.wayland : null
+            captureSource: Overview.ghostWin ? Overview.ghostWin.wayland : null
             live: true
+            opacity: hasContent ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
     }
 

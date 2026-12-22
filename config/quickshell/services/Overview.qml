@@ -35,6 +35,28 @@ Singleton {
     property string dropMon: ""         // monitor and desktop under the pointer
     property string dropOn: ""
     function endDrag(): void { root.dragWin = null; root.dropMon = ""; root.dropOn = ""; }
+    // the ghost outlives the drag by a short fade (Overview.qml), so it doesn't just vanish
+    property var ghostWin: null
+    onDragWinChanged: { if (root.dragWin) { root.ghostWin = root.dragWin; ghostFade.stop(); } else if (root.ghostWin) ghostFade.restart(); }
+    Timer { id: ghostFade; interval: 200; onTriggered: root.ghostWin = null }
+
+    // a window dropped on another desktop is drawn there at once; node.sh moves it a moment
+    // later and the next refreshes give its real place (the tiles glide there)
+    property var moving: ({})            // address -> desktop name
+    function moveTo(t: var, name: string): void {
+        const m = Object.assign({}, root.moving); m[t.address] = name; root.moving = m;
+        const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel]);
+        refreshA.restart(); refreshB.restart(); settle.restart();
+    }
+    // still on its way (Hyprland hasn't moved it yet)
+    function isMoving(t: var): bool {
+        const to = root.moving[t.address];
+        return to !== undefined && !(t.workspace && t.workspace.name === to);
+    }
+    Timer { id: refreshA; interval: 120; onTriggered: Hyprland.refreshToplevels() }
+    Timer { id: refreshB; interval: 400; onTriggered: Hyprland.refreshToplevels() }
+    Timer { id: settle; interval: 1500; onTriggered: root.moving = ({}) }
 
     // [{monitor, name}, ...] in creation order (hypr/scripts/desktops.sh)
     property var desktops: []
@@ -97,9 +119,15 @@ Singleton {
     // windows of a desktop as drawn: floating ones last, so they are drawn above the tiled
     function windowsOn(name: string): var {
         const w = Hyprland.workspaces.values.find(x => x.name === name);
-        if (!w) return [];
-        return w.toplevels.values.filter(t => t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false)
-            .slice().sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0));
+        const moving = root.moving;
+        const list = (w ? w.toplevels.values : []).filter(t => t.lastIpcObject && t.lastIpcObject.at && t.lastIpcObject.mapped !== false
+                                                           && !(moving[t.address] !== undefined && moving[t.address] !== name));
+        for (const addr in moving) {          // dropped here, not moved yet
+            if (moving[addr] !== name || list.some(t => t.address === addr)) continue;
+            const t = Hyprland.toplevels.values.find(x => x.address === addr);
+            if (t && t.lastIpcObject && t.lastIpcObject.at) list.push(t);
+        }
+        return list.sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0));
     }
     function navWin(dx: int, dy: int): void {
         const wins = root.windowsOn(root.selDesk);
