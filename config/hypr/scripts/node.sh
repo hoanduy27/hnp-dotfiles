@@ -66,7 +66,7 @@ to_desktop() {
 
 case "$cmd" in
 to-desktop)
-    if [ "${4:-}" = follow ]; then
+    if [ "${4:-}" = follow ]; then     # (from an overview drag: the pointer must not jump, nowarp.sh)
         to_desktop "$arg" "$3" "$arg" "${5:-}"
         # the desktop it left may have been the shown one, empty now: dynamic desktops
         # switches that monitor, which focuses it and the window it had focused then

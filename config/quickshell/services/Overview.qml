@@ -29,6 +29,7 @@ Singleton {
         root.endDrag();
         if (root.open && root.followAddr !== "" && !root.picking) {
             root.pendingWin = root.followAddr; root.pendingDesk = ""; root.pendingMon = "";
+            root.pendingNoWarp = true;     // after a drag the pointer stays where you left it
             activateLater.restart();
         }
         root.followAddr = "";
@@ -66,7 +67,7 @@ Singleton {
         root.selDesk = name;
         root.selWin = t.address;
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow", mon || ""]);   // focus goes along; mon: see node.sh
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/nowarp.sh", Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow", mon || ""]);   // focus goes along; mon: see node.sh
         refreshA.restart(); refreshB.restart(); settle.restart();
     }
     // still on its way (Hyprland hasn't moved it yet)
@@ -187,6 +188,7 @@ Singleton {
         root.pendingWin = root.selWin;
         root.pendingDesk = root.selDesk;
         root.pendingMon = root.selMon;
+        root.pendingNoWarp = false;
         root.picking = true;
         root.close();
         root.picking = false;
@@ -195,11 +197,15 @@ Singleton {
     property string pendingWin
     property string pendingDesk
     property string pendingMon
+    property bool pendingNoWarp: false
     Timer {
         id: activateLater
         interval: 60
         onTriggered: {
-            if (root.pendingWin) Hyprland.dispatch("focuswindow address:0x" + root.pendingWin);
+            if (root.pendingWin && root.pendingNoWarp)
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/nowarp.sh",
+                                         "hyprctl", "dispatch", "focuswindow", "address:0x" + root.pendingWin]);
+            else if (root.pendingWin) Hyprland.dispatch("focuswindow address:0x" + root.pendingWin);
             else if (root.pendingDesk)
                 Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor \"$1\" >/dev/null && ~/.config/hypr/scripts/desktops.sh focus \"$2\"",
                                          "sh", root.pendingMon, root.pendingDesk]);
