@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# desktop-nth.sh focus|move N   super + N / super + shift + N: the Nth desktop as the bar
+# shows them: monitors left to right; on each, numbered workspaces in order, named ones,
+# then one empty slot numbered after all (same as quickshell/services/Desktops.qml).
+# move sends the focused window there and stays (bspc node -d). show prints the target.
+# No state kept.
+mode="$1"; n="$2"
+read -r sel mon < <(
+  jq -rn --argjson ws "$(hyprctl -j workspaces)" --argjson mons "$(hyprctl -j monitors)" --argjson n "$n" '
+    ($ws | map(select((.name | startswith("special:")) | not))) as $w
+    | ([0] + [$w[] | select(.id > 0) | .id] | max + 1) as $next
+    | [ foreach ($mons | sort_by(.x))[] as $m ({next: $next, out: []};
+          ($w | map(select(.monitor == $m.name))) as $mine
+          | ($mine | map(select(.id > 0)) | sort_by(.id)) as $num
+          | ($mine | map(select(.id <= 0)) | sort_by(.name)) as $named
+          | .out = [ ($num + $named)[] | {sel: (if .id > 0 then (.id | tostring) else "name:" + .name end), mon: $m.name} ]
+          | if any($num[]; .windows == 0) then . else .out += [{sel: (.next | tostring), mon: $m.name}] | .next += 1 end;
+          .out[]) ]
+    | .[$n - 1] // empty | "\(.sel) \(.mon)"')
+[ -n "$sel" ] || exit 0       # no such desktop: nothing (as bspwm)
+if [ "$mode" = show ]; then
+    echo "$sel $mon"
+elif [ "$mode" = move ]; then
+    a=$(hyprctl -j activewindow | jq -r '.address // empty'); [ -n "$a" ] || exit 0
+    exec "$(dirname "$0")/send-to.sh" "$a" "${sel#name:}" "$mon"
+else
+    hyprctl --batch "dispatch focusmonitor $mon; dispatch workspace $sel" >/dev/null
+fi
