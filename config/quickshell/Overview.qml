@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
@@ -436,6 +437,24 @@ PanelWindow {
                                 readonly property bool sel: desk.isSel && Overview.selWin === win.modelData.address
                                 border.width: sel || winMouse.containsMouse ? 3 : win.modelData.activated ? 2 : 0
                                 border.color: sel ? Theme.primary : winMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.5)
+                            }
+                            // app icon, bottom centre (inside: the desktop thumbnail clips)
+                            Image {
+                                id: appIcon
+                                readonly property real s: Math.max(16, Math.min(40, Math.min(win.width, win.height) * 0.22))
+                                visible: win.width > 36 && win.height > 36 && status === Image.Ready
+                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.max(4, s * 0.25) }
+                                width: s; height: s
+                                sourceSize: Qt.size(64, 64)
+                                smooth: true
+                                source: root.iconFor(win.ipc.class || "")
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    shadowEnabled: true
+                                    shadowColor: Qt.rgba(0, 0, 0, 0.6)
+                                    shadowBlur: 0.6
+                                    shadowVerticalOffset: 1
+                                }
                             }
                             opacity: Overview.dragWin === modelData ? 0.35 : 1
                             MouseArea {
