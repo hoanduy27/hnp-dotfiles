@@ -5,7 +5,7 @@ import Quickshell
 // Colours, fonts and paths copied from ~/.config/polybar/config [colors].
 // NB: polybar and Qt both read 8-digit colours as #AARRGGBB.
 Singleton {
-    readonly property color background: "#005550"
+    readonly property color background: "#88005550"
     readonly property color backgroundSecondary: "#b9addb"
     readonly property color foreground: "#c5c8c6"
     readonly property color primary: "#F0C674"

@@ -41,7 +41,7 @@ takes one family, and Qt's own fallback took the Nerd Font icons from
 JetBrainsMono NL and Nimbus Sans: narrower icons, a different RAM glyph). The
 fontconfig rule `config/fontconfig/conf.d/60-hnp-bar-fallback.conf` gives other
 Qt text the same order. The bars and the dock keep picom's 10 px corners and
-0.85 opacity; there is no blur behind the bars, they are only dimmed. The bars reserve
+0.85 opacity, a translucent background and blur behind them (`hnp-bar-blur` layer rule; strength = `decoration:blur`). The bars reserve
 19 px at the top and 19 px at the bottom (the media pill; the old bottom bar's bluetooth and volume moved to the top):
 
 | Window | Position | Modules |
