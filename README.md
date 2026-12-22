@@ -20,6 +20,7 @@ The bspwm session stays installed and selectable in GDM.
 | `monitor-hotplug.sh` (externals left of the laptop) | `monitor = , preferred, auto-left, 1` |
 | `change_wallpaper.sh` / feh | Quickshell wallpaper layer (random, every 15 min, super + alt + w or settings → Make up!; the new image fades in over 0.8 s) |
 | sleep | ctrl + shift + Escape locks, then suspends (`lock-suspend.sh`); `hypridle` (`hypr/hypridle.conf`) locks before every other suspend too (lid close, `systemctl suspend`, the power menu's Suspend, which ran `systemctl hibernate` before: hibernation cannot resume here, swap is smaller than RAM and there is no `resume=`) |
+| dunst | Quickshell is the notification daemon (`services/Notifs.qml`; Hyprland masks dunst's unit until reboot, bspwm still starts dunst itself): toasts top right of the focused monitor (`Toasts.qml`; app timeout or 6 s, hover holds, critical stays; at most 4), and a centre on the bell (`popups/NotificationCard.qml`): app icon, app · time, summary, body, action buttons that still work later, click = default action, × = dismiss, Clear all, a switch for Do Not Disturb (toasts off except critical; remembered in `~/.local/state/hnp/notifs.json`) |
 | idle (new) | settings (gear) → Screen: after how many minutes of inactivity to dim, lock, turn the screens off and suspend, separately plugged in and on battery (defaults: plugged in 4 / 5 / 6 min / never, on battery 2 / 3 / 4 / 15 min). Saved in `~/.config/hnp/idle.json`; `hypr/scripts/idle.sh apply` turns it into hypridle's config (`~/.cache/hnp/hypridle.conf` = `hypr/hypridle.conf` + one listener per timeout) and restarts it; each listener checks the power source when it fires. A playing video or call still pauses the timers |
 | betterlockscreen `dimblur` | hyprlock (`hypr/hyprlock.conf`) via `hypr/scripts/lock.sh`: a random wallpaper from `~/Pictures/Wallpapers` (JPEG/PNG/WebP; hyprlock cannot read AVIF), blurred and dimmed, with a OneUI-style media pill (round cover | title, artist, time bar, clickable prev/play-pause/next; `hypr/scripts/lock-media.sh`) |
 | scrot / maim + slop + xclip | grim / slurp + wl-copy (`hypr/scripts/screenshot.sh`) |
@@ -46,13 +47,13 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 
 | Window | Position | Modules |
 |---|---|---|
-| left | top, 5 %–35 % | notification · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper, Screen = idle settings) · workspaces · window class |
+| left | top, 5 %–35 % | notification bell (click: notification centre, middle: Do Not Disturb, right: clear all) · date · settings (dropdown: Rice = open the config, Cook = reload, Make up! = new wallpaper, Screen = idle settings) · workspaces · window class |
 | connectivity pills | top, centred; one pill each, 6 px apart; keeps its widest width so it doesn't wobble as wifi speeds change | wifi · bluetooth. Bluetooth is live from BlueZ: `󰂱 <device> (battery %)`, `󰂯 _no device_`, `󰂲 off` in grey (on = any of the controllers is on; the card's switch powers all of them); right-click cycles connected devices |
 | resources | top right, ending at 95 %; keeps its widest width | backlight (click: brightness card: brightness, blue light filter on/off + strength 6500–2500 K via gammastep) · memory (GiB) · cpu · filesystem · battery (click: battery card like GNOME's Power panel: Battery mode on battery / plugged in, Efficient / Balanced / Optimized = low-power / balanced / performance; Maximize Charge or Preserve Battery Health (their descriptions behind an (i) button), and where charging stops: 60–90 % (charging again 5 % below) or Custom: stop at 50–100 %, charge again below any lower value) · power |
 | volume + media | bottom, the pair centred at 75 % (halfway between the middle and the right edge), 6 px apart; 19 px stay reserved at the bottom so windows don't jump when players come and go; the media card opens above its pill | volume · media pill (see below; hidden with no player) |
 
 The polybar `custom/script` modules (`bluetooth.sh` on portrait bars, `cava.sh`,
-`notification.sh`, `player-mpris-simple.sh`, power menu, calendar) are reused
+`player-mpris-simple.sh`, power menu, calendar) are reused
 as they are from `config/quickshell/scripts`. Their `%{F..}`/`%{B..}` colour
 tags are rendered by `modules/PolybarText.qml`. Like polybar, the bar redraws
 at once: no width, colour or hover animations. The dock's hover is plank's: the

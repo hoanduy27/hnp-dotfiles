@@ -35,6 +35,7 @@ ShellRoot {
     Dock {}
     // Windows-style alt + tab switcher (focused monitor)
     Switcher {}
+    Toasts {}                          // notification toasts (services/Notifs.qml is the daemon)
     // window overview (tap super, super + tab)
     Variants {
         model: Quickshell.screens
