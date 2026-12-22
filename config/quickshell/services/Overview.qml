@@ -57,11 +57,11 @@ Singleton {
     // a window dropped on another desktop is drawn there at once; node.sh moves it a moment
     // later and the next refreshes give its real place (the tiles glide there)
     property var moving: ({})            // address -> desktop name
-    function moveTo(t: var, name: string): void {
+    function moveTo(t: var, name: string, mon: string): void {
         const m = Object.assign({}, root.moving); m[t.address] = name; root.moving = m;
         root.followAddr = t.address;
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow"]);   // focus goes along to the new desktop
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow", mon || ""]);   // focus goes along; mon: see node.sh
         refreshA.restart(); refreshB.restart(); settle.restart();
     }
     // still on its way (Hyprland hasn't moved it yet)
@@ -213,6 +213,25 @@ Singleton {
             else if (d) root.navDesk(d[0], d[1]);
         }
         function selection(): string { return root.selMon + " " + root.selDesk + " " + root.selWin; }
+        // what a drag does, for scripts and tests (ADDR hex without 0x, X Y global logical px):
+        //   dropTarget ADDR X Y  -> "MONITOR DESKTOP" the pointer at X Y would drop on
+        //   drop ADDR DESKTOP    -> drop it there (moves it, focus follows)
+        function dropTarget(addr: string, x: string, y: string): string {
+            const t = Hyprland.toplevels.values.find(w => w.address === addr);
+            if (!t || !root.open) return "no window / overview closed";
+            root.dragWin = t;
+            root.dropOn = "";
+            root.dragPos = Qt.point(parseFloat(x), parseFloat(y));
+            const r = root.dropMon + " " + root.dropOn;
+            root.endDrag();
+            return r;
+        }
+        function drop(addr: string, desk: string): string {
+            const t = Hyprland.toplevels.values.find(w => w.address === addr);
+            if (!t) return "no window";
+            root.moveTo(t, desk, "");
+            return "ok";
+        }
         function isOpen(): bool { return root.open; }
     }
 }

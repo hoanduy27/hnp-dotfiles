@@ -68,7 +68,7 @@ PanelWindow {
     readonly property var grid: ({ list: root.desktops, cols: area.cols, x: root.monX })
     onGridChanged: Overview.setGrid(root.monName, root.grid)
 
-    function sendTo(win: var, name: string): void { Overview.moveTo(win, name); }
+    function sendTo(win: var, name: string, mon: string): void { Overview.moveTo(win, name, mon); }
 
     // layout changes glide (desktops appearing / going, windows re-tiled or moved) once the
     // overview is up; opening lays out at once
@@ -463,9 +463,9 @@ PanelWindow {
                                 onReleased: mouse => {
                                     const addr = "address:0x" + win.modelData.address;
                                     if (Overview.dragWin) {
-                                        const to = Overview.dropOn, from = Overview.dragFrom;
+                                        const to = Overview.dropOn, from = Overview.dragFrom, mon = Overview.dropMon;
                                         Overview.endDrag();
-                                        if (to && to !== from) root.sendTo(win.modelData, to);
+                                        if (to && to !== from) root.sendTo(win.modelData, to, mon);
                                         return;
                                     }
                                     if (!containsMouse) return;

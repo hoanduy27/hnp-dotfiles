@@ -19,6 +19,7 @@
 #   desktops.sh list [MON]     names in bspwm order (whole session, or one monitor)
 #   desktops.sh focus NAME     focus a desktop (made on its monitor if Hyprland has none yet)
 #   desktops.sh monitor NAME   the monitor a desktop belongs to
+#   desktops.sh empty MON      that monitor's empty desktop (dynamic-desktops keeps one)
 source "$(dirname "$0")/bsp-lib.sh"
 LIST="$STATE/desktops"
 HIST="$STATE/desktop-history"   # "MONITOR NAME" per desktop focus, newest last (bspwmd.sh)
@@ -129,7 +130,17 @@ reconcile() {
                 to=$(tac "$HIST" 2>/dev/null | awk -v m="$m" 'NR == FNR { if ($1 == m) ok[$2] = 1; next }
                         $1 == m && ($2 in ok) { print $2; exit }' "$LIST" -)
                 [ -n "$to" ] || to=$(awk -v m="$m" '$1 == m { print $2; exit }' "$LIST")
-                batch+=("dispatch workspace $(sel "$to")")
+                # `workspace` also focuses that monitor: on another monitor than the focused
+                # one, give the focus back (a window just moved there keeps it)
+                local fmon fwin
+                fmon=$(hyprctl -j monitors | jq -r '.[] | select(.focused) | .name')
+                if [ "$fmon" = "$m" ]; then
+                    batch+=("dispatch workspace $(sel "$to")")
+                else
+                    fwin=$(hyprctl -j activewindow | jq -r '.address // empty')
+                    batch+=("dispatch focusmonitor $m" "dispatch workspace $(sel "$to")")
+                    if [ -n "$fwin" ]; then batch+=("dispatch focuswindow address:$fwin"); else batch+=("dispatch focusmonitor $fmon"); fi
+                fi
             fi
         fi
     done
@@ -162,6 +173,13 @@ focus)     # focus a desktop; one Hyprland has not created yet is made on its ow
                hyprctl --batch "dispatch focusmonitor $mon; dispatch workspace $(sel "$2")" >/dev/null
            fi ;;
 monitor)   awk -v n="$2" '$2 == n { print $1; exit }' "$LIST" ;;
+empty)     # the last non-pinned desktop of MON without windows
+           ws=$(hyprctl -j workspaces)
+           awk -v m="$2" '$1 == m { print $2 }' "$LIST" | while read -r n; do
+               is_pinned "$n" && continue
+               w=$(jq -r --arg n "$n" '.[] | select(.name == $n) | .windows' <<<"$ws")
+               [ "${w:-0}" -eq 0 ] && echo "$n"
+           done | tail -1 ;;
 list)      [ -s "$LIST.json" ] || reconcile
            if [ -n "${2:-}" ]; then jq -r --arg m "$2" '.[] | select(.monitor == $m) | .name' "$LIST.json"
            else jq -r '.[].name' "$LIST.json"; fi ;;

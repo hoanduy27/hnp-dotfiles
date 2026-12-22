@@ -9,8 +9,10 @@
 #   focus PATH            bspc node -f @PATH   (brother | first | second)
 #   snapshot / dropped    super + mouse drag: a tiled window swaps with every tiled window the
 #                         pointer crosses (bspwm move_client); floating windows just move
-#   to-desktop ADDR SEL [follow]   bspc node ADDR -d SEL [--follow]: inserted beside that
-#                         desktop's focused window; follow = focus it there (its desktop shows)
+#   to-desktop ADDR SEL [follow|stay] [MON]   bspc node ADDR -d SEL [--follow]: inserted
+#                         beside that desktop's focused window; follow = focus it there (its
+#                         desktop shows). MON: the monitor SEL was on (the overview's drop):
+#                         an empty desktop renamed meanwhile (dynamic desktops) -> MON's empty one
 #   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
 #   NODE_ADDR=0x... node.sh close|flag NAME   act on that window instead of the focused one
 #                         (the overview's close button and right-click menu)
@@ -28,9 +30,16 @@ log_swap() {
 # window (Hyprland would use the window under the pointer). $1 address, $2 workspace selector,
 # $3 window to focus afterwards (default: what Hyprland would focus).
 to_desktop() {
-    local a="$1" sel="$2" back="${3:-}" all tid f src
+    local a="$1" sel="$2" back="${3:-}" hint="${4:-}" all tid f src
     all=$(clients)
     tid=$(hyprctl -j workspaces | jq -r --arg s "$sel" '.[] | select((.id | tostring) == $s or "name:" + .name == $s) | .id' | head -1)
+    # a desktop neither Hyprland nor the list knows (it was the empty one, renamed by
+    # dynamic desktops since): Hyprland would make it on whatever monitor is focused
+    if [ -z "$tid" ] && [ -n "$hint" ] && [ -z "$("$(dirname "$0")/desktops.sh" monitor "${sel#name:}")" ]; then
+        local e; e=$("$(dirname "$0")/desktops.sh" empty "$hint")
+        [ -n "$e" ] && { [[ $e =~ ^[0-9]+$ ]] && sel=$e || sel="name:$e"; }
+        tid=$(hyprctl -j workspaces | jq -r --arg s "$sel" '.[] | select((.id | tostring) == $s or "name:" + .name == $s) | .id' | head -1)
+    fi
     src=$(jq -r --arg a "$a" '.[] | select(.address == $a) | .workspace.id' <<<"$all")
     [ -n "$tid" ] && f=$(jq -r --arg a "$a" --argjson w "$tid" '[ .[] | select(.workspace.id == $w and .address != $a and .mapped
             and (.floating | not) and (.hidden | not)) ] | min_by(.focusHistoryID) | .address // empty' <<<"$all")
@@ -57,7 +66,7 @@ to_desktop() {
 
 case "$cmd" in
 to-desktop)
-    if [ "${4:-}" = follow ]; then to_desktop "$arg" "$3" "$arg"; else to_desktop "$arg" "$3"; fi
+    if [ "${4:-}" = follow ]; then to_desktop "$arg" "$3" "$arg" "${5:-}"; else to_desktop "$arg" "$3" "" "${5:-}"; fi
     ;;
 
 close)
