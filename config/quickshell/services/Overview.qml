@@ -21,7 +21,21 @@ Singleton {
         root.selWin = a && a.workspace && a.workspace.name === root.selDesk ? a.address : "";
         root.open = true;
     }
-    function close(): void { root.endDrag(); root.open = false; }
+    // closing without picking anything (Esc, super, click outside): the overview gave the
+    // keyboard back and Hyprland refocused the window from before it opened, so a window
+    // dragged to another desktop lost the focus there and the old desktop came back.
+    // Focus the last dragged window again once the overview is gone.
+    function close(): void {
+        root.endDrag();
+        if (root.open && root.followAddr !== "" && !root.picking) {
+            root.pendingWin = root.followAddr; root.pendingDesk = ""; root.pendingMon = "";
+            activateLater.restart();
+        }
+        root.followAddr = "";
+        root.open = false;
+    }
+    property string followAddr: ""       // last window dragged to another desktop
+    property bool picking: false         // activate() closes with its own target
 
     // dragging a window preview, shared by the overviews of all monitors: the press
     // stays with the monitor it started on, the others draw the preview and their
@@ -45,8 +59,9 @@ Singleton {
     property var moving: ({})            // address -> desktop name
     function moveTo(t: var, name: string): void {
         const m = Object.assign({}, root.moving); m[t.address] = name; root.moving = m;
+        root.followAddr = t.address;
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel]);
+        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow"]);   // focus goes along to the new desktop
         refreshA.restart(); refreshB.restart(); settle.restart();
     }
     // still on its way (Hyprland hasn't moved it yet)
@@ -157,7 +172,9 @@ Singleton {
         root.pendingWin = root.selWin;
         root.pendingDesk = root.selDesk;
         root.pendingMon = root.selMon;
+        root.picking = true;
         root.close();
+        root.picking = false;
         activateLater.restart();     // after the overview gives the keyboard back (see Switcher)
     }
     property string pendingWin

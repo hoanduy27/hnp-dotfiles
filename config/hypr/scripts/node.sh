@@ -9,7 +9,8 @@
 #   focus PATH            bspc node -f @PATH   (brother | first | second)
 #   snapshot / dropped    super + mouse drag: a tiled window swaps with every tiled window the
 #                         pointer crosses (bspwm move_client); floating windows just move
-#   to-desktop ADDR SEL   bspc node ADDR -d SEL: inserted beside that desktop's focused window
+#   to-desktop ADDR SEL [follow]   bspc node ADDR -d SEL [--follow]: inserted beside that
+#                         desktop's focused window; follow = focus it there (its desktop shows)
 #   older                 bspc wm -h off; bspc node older -f; bspc wm -h on
 #   NODE_ADDR=0x... node.sh close|flag NAME   act on that window instead of the focused one
 #                         (the overview's close button and right-click menu)
@@ -40,6 +41,9 @@ to_desktop() {
         else
             dispatch movetoworkspacesilent "$sel,address:$a"
         fi
+        # asked to focus a window afterwards (follow / a drop): this path ignored it, so the
+        # focus stayed behind on the old desktop
+        [ -n "$back" ] && dispatch focuswindow "address:$back"
         return
     fi
     "$(dirname "$0")/tree.py" keep-float-rects "$a"     # the move makes Hyprland forget its floating size
@@ -53,7 +57,7 @@ to_desktop() {
 
 case "$cmd" in
 to-desktop)
-    to_desktop "$arg" "$3"
+    if [ "${4:-}" = follow ]; then to_desktop "$arg" "$3" "$arg"; else to_desktop "$arg" "$3"; fi
     ;;
 
 close)
