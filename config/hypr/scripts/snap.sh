@@ -24,7 +24,8 @@ esac
 # one watcher at a time
 if [ -f "$RUN" ] && kill -0 "$(cat "$RUN")" 2>/dev/null; then exit 0; fi
 echo $$ > "$RUN"; rm -f "$STOP" "$J"
-trap 'rm -f "$RUN" "$STOP" "$J"' EXIT
+MOVING="$STATE/snap.moving"   # a floating window is being dragged (desktops.sh waits with removals)
+trap 'rm -f "$RUN" "$STOP" "$J" "$MOVING"; [ -f "$STATE/reconcile.pending" ] && "$(dirname "$0")/desktops.sh" reconcile' EXIT
 
 gap=$(hyprctl -j getoption general:gaps_out | jq -r '.custom' | awk '{print $1+0}')
 bs=$(hyprctl -j getoption general:border_size | jq '.int')
@@ -73,7 +74,7 @@ while :; do
         if [ "$moving" = 0 ] && [ "$a" = "$addr" ] && [ "$pos" != "$last" ] && [ "$sz" = "$slast" ]; then
             read -r x0 y0 <<<"$last"; read -r x1 y1 <<<"$pos"; read -r c0 d0 <<<"$clast"; read -r c1 d1 <<<"$cpos"
             dx=$(( (x1 - x0) - (c1 - c0) )); dy=$(( (y1 - y0) - (d1 - d0) ))
-            [ ${dx#-} -le 3 ] && [ ${dy#-} -le 3 ] && moving=1
+            [ ${dx#-} -le 3 ] && [ ${dy#-} -le 3 ] && { moving=1; : > "$MOVING"; }
         fi
         addr=$a; last=$pos; clast=$cpos; slast=$sz
     fi

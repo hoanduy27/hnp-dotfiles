@@ -26,6 +26,18 @@ HIST="$STATE/desktop-history"   # "MONITOR NAME" per desktop focus, newest last 
 PINNED=(gimp web)
 
 is_pinned() { local p; for p in "${PINNED[@]}"; do [ "$1" = "$p" ] && return 0; done; return 1; }
+# a mouse drag in progress: a lifted tiled window (bspwmd.sh) or a floating one (snap.sh);
+# ignored after 2 minutes, like their own time limits
+# drag.active only while its window still floats: Hyprland lifts a dragged tiled window
+# out of the tree until the drop, and bspwmd.sh, lagging behind on events, can write the
+# file after the drop already removed it
+is_dragging() {
+    local a
+    if [ -n "$(find "$STATE/snap.moving" -newermt '-120 seconds' 2>/dev/null)" ]; then return 0; fi
+    [ -n "$(find "$STATE/drag.active" -newermt '-120 seconds' 2>/dev/null)" ] || return 1
+    a=$(cat "$STATE/drag.active" 2>/dev/null)
+    hyprctl -j clients | jq -e --arg a "$a" '.[] | select(.address == $a and .floating)' >/dev/null
+}
 sel()       { [[ $1 =~ ^[0-9]+$ ]] && echo "$1" || echo "name:$1"; }    # workspace selector
 
 # monitors left to right (bspwm's monitor order here: DP-1-1 at x 0, then eDP-1)
@@ -99,7 +111,12 @@ reconcile() {
     done
     mv -f "$tmp" "$LIST"
 
-    # 2. dynamic-desktops.sh reconcile_monitor, for every monitor
+    # 2. dynamic-desktops.sh reconcile_monitor, for every monitor. During a mouse drag no
+    #    desktop is removed: removing a shown one switches that monitor's desktop, and
+    #    Hyprland takes the dragged window along to it (a window dragged off its only
+    #    desktop onto the other monitor got pulled back). The drop runs reconcile again.
+    local dragging=""
+    if is_dragging; then dragging=1; : > "$STATE/reconcile.pending"; else rm -f "$STATE/reconcile.pending"; fi
     for m in "${mons[@]}"; do
         local free=() name w
         while read -r name; do
@@ -110,7 +127,7 @@ reconcile() {
         if [ ${#free[@]} -eq 0 ]; then
             local max; max=$(awk '$2 ~ /^[0-9]+$/ { if ($2 > x) x = $2 } END { print x + 0 }' "$LIST")
             echo "$m $((max + 1))" >> "$LIST"
-        elif [ ${#free[@]} -gt 1 ]; then
+        elif [ ${#free[@]} -gt 1 ] && [ -z "$dragging" ]; then
             local keep=${free[-1]} f active gone=0
             active=$(hyprctl -j monitors | jq -r --arg m "$m" '.[] | select(.name == $m) | .activeWorkspace.name')
             for f in "${free[@]}"; do

@@ -186,6 +186,8 @@ dropped)      # any button1 release: was it the end of a super + drag of a tiled
         sel=$(clients | jq -r --arg a "$w" '.[] | select(.address == $a) | .workspace | if .id > 0 then (.id | tostring) else "name:" + .name end')
         to_desktop "$w" "$sel" "$w"
     }
+    # desktops emptied by the drag were kept while it ran (desktops.sh is_dragging)
+    [ -f "$STATE/reconcile.pending" ] && "$(dirname "$0")/desktops.sh" reconcile
     "$0" snapshot
     ;;
 
