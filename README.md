@@ -178,7 +178,7 @@ nothing reacts to events behind Hyprland's back. The emulation lives on in
 | `super + alt (+ shift) + {h,j,k,l}` | `resizeactive` ±20 px |
 | `super + p` / `super + g` | `layoutmsg togglesplit` / `swapsplit` |
 | `super + {t, shift + t, s, f}` | `settiled` / `pseudo` / `setfloating` / `fullscreen` |
-| `super + m` | `fullscreen 1` (maximize: bar and gaps stay) |
+| `super + m` | `fullscreen 1` (maximize: bar and gaps stay); focusing another window there (alt + tab, keys, overview) hands it the maximize (`misc:on_focus_under_fullscreen = 1`) |
 | `super + i`, `super + ctrl + y` | `pin`: on all desktops (floating windows only) |
 | `super + w` / `+ shift` | `killactive` / `forcekillactive` |
 | `super + o` | `focuscurrentorlast` |
