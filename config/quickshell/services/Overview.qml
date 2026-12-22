@@ -4,8 +4,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 
-// Window overview (tap super): open/closed state, and each monitor's desktops in
-// desktops.sh order (its state file).
+// Window overview (tap super): open/closed state, selection, drag and drop. Each
+// monitor's desktops come from Desktops.qml (Hyprland's workspaces).
 Singleton {
     id: root
     property bool open: false
@@ -55,7 +55,7 @@ Singleton {
     onDragWinChanged: { if (root.dragWin) { root.ghostWin = root.dragWin; ghostFade.stop(); } else if (root.ghostWin) ghostFade.restart(); }
     Timer { id: ghostFade; interval: 200; onTriggered: root.ghostWin = null }
 
-    // a window dropped on another desktop is drawn there at once; node.sh moves it a moment
+    // a window dropped on another desktop is drawn there at once; send-to.sh moves it a moment
     // later and the next refreshes give its real place (the tiles glide there)
     property var moving: ({})            // address -> desktop name
     function moveTo(t: var, name: string, mon: string): void {
@@ -66,8 +66,10 @@ Singleton {
         root.selMon = mon || (d ? d.monitor : root.selMon);
         root.selDesk = name;
         root.selWin = t.address;
-        const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
-        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/nowarp.sh", Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow", mon || ""]);   // focus goes along; mon: see node.sh
+        const scripts = Quickshell.env("HOME") + "/.config/hypr/scripts/";
+        // focus goes along; mon: a desktop not made yet is made there; no pointer warp
+        Quickshell.execDetached([scripts + "nowarp.sh", scripts + "send-to.sh", "0x" + t.address, name,
+                                 mon || root.selMon, "follow"]);
         refreshA.restart(); refreshB.restart(); settle.restart();
     }
     // still on its way (Hyprland hasn't moved it yet)
@@ -78,7 +80,6 @@ Singleton {
     Timer { id: refreshA; interval: 120; onTriggered: Hyprland.refreshToplevels() }
     Timer { id: refreshB; interval: 400; onTriggered: { Hyprland.refreshToplevels(); root.syncFollow(); } }
     Timer { id: settle; interval: 1500; onTriggered: { root.moving = ({}); root.syncFollow(); } }
-    // the dropped-on empty desktop may have been renamed meanwhile (dynamic desktops):
     // keep the selection on the desktop the window really is on
     function syncFollow(): void {
         if (!root.open || root.followAddr === "" || root.selWin !== root.followAddr) return;
@@ -89,17 +90,9 @@ Singleton {
         if (ws.monitor) root.selMon = ws.monitor.name;
     }
 
-    // [{monitor, name}, ...] in creation order (hypr/scripts/desktops.sh)
-    property var desktops: []
-    function desktopsOn(monitor: string): var {
-        return root.desktops.filter(d => d.monitor === monitor).map(d => d.name);
-    }
-    FileView {
-        path: Quickshell.env("XDG_RUNTIME_DIR") + "/hnp-bspwm/desktops.json"
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { try { root.desktops = JSON.parse(text()); } catch (e) {} }
-    }
+    // [{monitor, name}, ...] (Desktops.qml)
+    readonly property var desktops: Desktops.all
+    function desktopsOn(monitor: string): var { return Desktops.on(monitor); }
 
     // ── keyboard: arrows = desktops (grid, then the next monitor), ctrl + arrows = windows
     // of the selected desktop, Enter = go there. Each monitor's overview publishes its grid.
@@ -207,8 +200,8 @@ Singleton {
                                          "hyprctl", "dispatch", "focuswindow", "address:0x" + root.pendingWin]);
             else if (root.pendingWin) Hyprland.dispatch("focuswindow address:0x" + root.pendingWin);
             else if (root.pendingDesk)
-                Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor \"$1\" >/dev/null && ~/.config/hypr/scripts/desktops.sh focus \"$2\"",
-                                         "sh", root.pendingMon, root.pendingDesk]);
+                Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor \"$1\" >/dev/null && hyprctl dispatch workspace \"$2\" >/dev/null",
+                                         "sh", root.pendingMon, Desktops.selector(root.pendingDesk)]);
         }
     }
 

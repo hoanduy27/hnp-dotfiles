@@ -1,12 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import qs
+import qs.services
 
-// internal/xworkspaces with pin-workspaces = true: this monitor's desktops in bspwm
-// order. The order (creation order, one empty desktop per monitor as
-// dynamic-desktops.sh keeps it) comes from hypr/scripts/desktops.sh.
+// internal/xworkspaces with pin-workspaces = true: this monitor's desktops
+// (services/Desktops.qml: Hyprland's workspaces plus one empty slot).
 Row {
     id: root
     required property var screen
@@ -15,30 +14,13 @@ Row {
     height: parent ? parent.height : 18
 
     readonly property var monitor: Hyprland.monitorFor(screen)
-    property var order: []          // [{monitor, name}] in `bspc query -D` order
-
-    FileView {
-        path: Quickshell.env("XDG_RUNTIME_DIR") + "/hnp-bspwm/desktops.json"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: { try { root.order = JSON.parse(text()); } catch (e) {} }
-    }
-
     readonly property var items: {
         const ws = Hyprland.workspaces.values;
-        const out = [];
-        root.order.forEach((d, i) => {
-            if (!root.monitor || d.monitor !== root.monitor.name) return;
-            // %index%: position in the global order, as ^N in ws-nth.sh
-            out.push({ name: d.name, index: i + 1, ws: ws.find(w => w.name === d.name) ?? null });
-        });
-        return out;
+        if (!root.monitor) return [];
+        // %index%: the desktop's number (super + N), or its name
+        return Desktops.on(root.monitor.name).map(name => ({ name: name, index: name, ws: ws.find(w => w.name === name) ?? null }));
     }
-    function focusDesktop(name) {
-        // desktops.sh makes a desktop Hyprland has not created yet on its own monitor
-        Quickshell.execDetached([Theme.hyprScripts + "/desktops.sh", "focus", name]);
-    }
+    function focusDesktop(name) { Desktops.focus(name); }
 
     Repeater {
         model: root.items

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared helpers for the bspwm-emulation scripts (sourced, not run).
+# Shared helpers for the window scripts (sourced, not run): snap.sh, scpad.sh.
 STATE="${XDG_RUNTIME_DIR:-/tmp}/hnp-bspwm"
 mkdir -p "$STATE"
 

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import qs
 import qs.services
 
@@ -16,5 +17,5 @@ MouseArea {
         else
             Quickshell.execDetached(["alacritty"]);
     }
-    onWheel: (ev) => Quickshell.execDetached([Theme.hyprScripts + "/ws-cycle.sh", ev.angleDelta.y > 0 ? "prev" : "next"])
+    onWheel: (ev) => Hyprland.dispatch("workspace " + (ev.angleDelta.y > 0 ? "m-1" : "m+1"))   // previous / next desktop in use
 }

@@ -11,8 +11,8 @@ import qs.services
 // windows as live previews at their real tiled positions (a monocle/fullscreen
 // desktop is spread out in a grid instead, so the windows under it can be picked).
 // Click a window = focus it, drag it onto another desktop (any monitor) = move it,
-// hover = close button, right-click = menu (show on all desktops, locked, private,
-// marked: check mark when on; close),
+// hover = close button, right-click = menu (show on all desktops: check mark when on;
+// close),
 // middle-click = close it, click a desktop = go there, scroll = previous/next
 // desktop, Esc / click outside / super = close.
 // Keys: arrows = select a desktop (on to the next monitor at the edge), ctrl + arrows =
@@ -35,15 +35,10 @@ PanelWindow {
     readonly property HyprlandMonitor hmon: Hyprland.monitorFor(modelData)
     readonly property string monName: hmon ? hmon.name : ""
     readonly property string current: hmon && hmon.activeWorkspace ? hmon.activeWorkspace.name : ""
-    // desktops that have windows, plus the first empty one (somewhere to go, like GNOME)
-    readonly property var desktops: {
-        let emptyShown = false;
-        return Overview.desktopsOn(monName).filter(d => {
-            if (root.windowsOf(d).length > 0) return true;
-            if (emptyShown) return false;
-            return emptyShown = true;
-        });
-    }
+    // desktops that have windows, the shown one, and the empty numbered slot Desktops.qml
+    // adds (somewhere to go, like GNOME); empty named ones (web, gimp) only when shown
+    readonly property var desktops: Overview.desktopsOn(monName).filter(d =>
+        root.windowsOf(d).length > 0 || d === root.current || /^[0-9]+$/.test(d))
     readonly property string scripts: Theme.hyprScripts
     // logical size and position of this monitor (window `at` is in global logical pixels)
     readonly property real monW: modelData.width
@@ -51,8 +46,8 @@ PanelWindow {
     readonly property real monX: hmon ? hmon.x : 0
     readonly property real monY: hmon ? hmon.y : 0
 
-    // drag a window onto another desktop, on any monitor (node.sh to-desktop:
-    // bspwm-style insertion, creates the desktop on its monitor if needed)
+    // drag a window onto another desktop, on any monitor (send-to.sh: creates the
+    // desktop on its monitor if needed)
     readonly property bool pointerHere: Overview.dragWin !== null
         && Overview.dragPos.x >= monX && Overview.dragPos.x < monX + monW
         && Overview.dragPos.y >= monY && Overview.dragPos.y < monY + monH
@@ -84,17 +79,19 @@ PanelWindow {
     function onMonitor(cmd: string): void {
         Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor " + root.monName + " >/dev/null && " + cmd]);
     }
-    // node.sh on a given window (close keeps locked windows, flags toggle like the keys)
-    function node(addr: string, args: var): void {
-        Quickshell.execDetached(["env", "NODE_ADDR=0x" + addr, root.scripts + "/node.sh"].concat(args));
+    function closeWin(addr: string): void {
+        Hyprland.dispatch("closewindow address:0x" + addr);
+        refreshSoon.restart();
+    }
+    // on all desktops: Hyprland pins floating windows only, so a tiled one floats first
+    function togglePin(t: var): void {
+        const o = t.lastIpcObject || {};
+        if (!o.pinned && !o.floating) Hyprland.dispatch("setfloating address:0x" + t.address);
+        Hyprland.dispatch("pin address:0x" + t.address);
         refreshSoon.restart();
     }
     Timer { id: refreshSoon; interval: 150; onTriggered: Hyprland.refreshToplevels() }
-    function hasTag(t: var, tag: string): bool {
-        const tags = t && t.lastIpcObject ? t.lastIpcObject.tags || [] : [];
-        return tags.some(x => x.replace(/\*$/, "") === tag);
-    }
-    function isSticky(t: var): bool { return root.hasTag(t, "sticky") || !!(t.lastIpcObject && t.lastIpcObject.pinned); }
+    function isSticky(t: var): bool { return !!(t.lastIpcObject && t.lastIpcObject.pinned); }
 
     // go to a desktop / window: through Overview.activate(), which acts after the overview
     // has closed (while it holds the keyboard, Hyprland would hand focus straight back)
@@ -174,7 +171,7 @@ PanelWindow {
             acc += wheel.angleDelta.y;
             if (Math.abs(acc) < 120) return;
             // wheel down = next desktop, up = previous (super + scroll)
-            root.onMonitor(root.scripts + "/ws-cycle.sh " + (acc < 0 ? "next" : "prev"));
+            root.onMonitor("hyprctl dispatch workspace " + (acc < 0 ? "m+1" : "m-1"));
             acc = 0;
         }
     }
@@ -488,7 +485,7 @@ PanelWindow {
                                         return;
                                     }
                                     if (!containsMouse) return;
-                                    if (mouse.button === Qt.MiddleButton) { root.node(win.modelData.address, ["close"]); return; }
+                                    if (mouse.button === Qt.MiddleButton) { root.closeWin(win.modelData.address); return; }
                                     if (mouse.button === Qt.RightButton) { menu.openFor(win.modelData, this, mouse.x, mouse.y); return; }
                                     root.pick(desk.modelData, win.modelData.address);
                                 }
@@ -513,7 +510,7 @@ PanelWindow {
                                     id: closeMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
-                                    onClicked: root.node(win.modelData.address, ["close"])
+                                    onClicked: root.closeWin(win.modelData.address)
                                 }
                             }
                         }
@@ -597,18 +594,10 @@ PanelWindow {
         // entries: [label, kind ("toggle" | "action"), checked(), run()]
         readonly property var entries: target === null ? [] : [
             { label: "Show on all desktops", toggle: true, on: root.isSticky(target),
-              run: t => (t.lastIpcObject && t.lastIpcObject.pinned)
-                        ? Hyprland.dispatch("pin address:0x" + t.address)      // pinned floating (scratchpad)
-                        : root.node(t.address, ["flag", "sticky"]) },
-            { label: "Locked (can't be closed)", toggle: true, on: root.hasTag(target, "locked"),
-              run: t => root.node(t.address, ["flag", "locked"]) },
-            { label: "Private", toggle: true, on: root.hasTag(target, "private"),
-              run: t => root.node(t.address, ["flag", "private"]) },
-            { label: "Marked", toggle: true, on: root.hasTag(target, "marked"),
-              run: t => root.node(t.address, ["flag", "marked"]) },
+              run: t => root.togglePin(t) },
             { separator: true },
-            { label: "Close", toggle: false, disabled: root.hasTag(target, "locked"),
-              run: t => root.node(t.address, ["close"]) }
+            { label: "Close", toggle: false,
+              run: t => root.closeWin(t.address) }
         ]
         Column {
             id: col
