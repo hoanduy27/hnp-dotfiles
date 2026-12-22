@@ -66,7 +66,16 @@ to_desktop() {
 
 case "$cmd" in
 to-desktop)
-    if [ "${4:-}" = follow ]; then to_desktop "$arg" "$3" "$arg" "${5:-}"; else to_desktop "$arg" "$3" "" "${5:-}"; fi
+    if [ "${4:-}" = follow ]; then
+        to_desktop "$arg" "$3" "$arg" "${5:-}"
+        # the desktop it left may have been the shown one, empty now: dynamic desktops
+        # switches that monitor, which focuses it and the window it had focused then
+        # (maybe from before the move). Do that now, then focus the window again.
+        "$(dirname "$0")/desktops.sh" reconcile
+        dispatch focuswindow "address:$arg"
+    else
+        to_desktop "$arg" "$3" "" "${5:-}"
+    fi
     ;;
 
 close)

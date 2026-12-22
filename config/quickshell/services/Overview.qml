@@ -60,6 +60,11 @@ Singleton {
     function moveTo(t: var, name: string, mon: string): void {
         const m = Object.assign({}, root.moving); m[t.address] = name; root.moving = m;
         root.followAddr = t.address;
+        // the selection goes along (it is what Enter / the highlight act on)
+        const d = root.desktops.find(x => x.name === name);
+        root.selMon = mon || (d ? d.monitor : root.selMon);
+        root.selDesk = name;
+        root.selWin = t.address;
         const sel = /^[0-9]+$/.test(name) ? name : "name:" + name;
         Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/node.sh", "to-desktop", "0x" + t.address, sel, "follow", mon || ""]);   // focus goes along; mon: see node.sh
         refreshA.restart(); refreshB.restart(); settle.restart();
@@ -70,8 +75,18 @@ Singleton {
         return to !== undefined && !(t.workspace && t.workspace.name === to);
     }
     Timer { id: refreshA; interval: 120; onTriggered: Hyprland.refreshToplevels() }
-    Timer { id: refreshB; interval: 400; onTriggered: Hyprland.refreshToplevels() }
-    Timer { id: settle; interval: 1500; onTriggered: root.moving = ({}) }
+    Timer { id: refreshB; interval: 400; onTriggered: { Hyprland.refreshToplevels(); root.syncFollow(); } }
+    Timer { id: settle; interval: 1500; onTriggered: { root.moving = ({}); root.syncFollow(); } }
+    // the dropped-on empty desktop may have been renamed meanwhile (dynamic desktops):
+    // keep the selection on the desktop the window really is on
+    function syncFollow(): void {
+        if (!root.open || root.followAddr === "" || root.selWin !== root.followAddr) return;
+        const t = Hyprland.toplevels.values.find(w => w.address === root.followAddr);
+        const ws = t && t.workspace;
+        if (!ws || ws.name.startsWith("special:")) return;
+        root.selDesk = ws.name;
+        if (ws.monitor) root.selMon = ws.monitor.name;
+    }
 
     // [{monitor, name}, ...] in creation order (hypr/scripts/desktops.sh)
     property var desktops: []
@@ -229,7 +244,8 @@ Singleton {
         function drop(addr: string, desk: string): string {
             const t = Hyprland.toplevels.values.find(w => w.address === addr);
             if (!t) return "no window";
-            root.moveTo(t, desk, "");
+            const d = root.desktops.find(x => x.name === desk);    // the monitor, as a drag knows it
+            root.moveTo(t, desk, d ? d.monitor : "");
             return "ok";
         }
         function isOpen(): bool { return root.open; }
