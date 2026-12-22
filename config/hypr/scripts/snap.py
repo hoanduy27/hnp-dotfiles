@@ -4,9 +4,10 @@
 Drag a floating window to a screen edge and a preview (Quickshell SnapPreview.qml) shows
 where it goes; release to snap:
     left / right edge   left / right half      top edge      maximize (work area)
-    corners             quarters                bottom edge   nothing
-An edge shared with another monitor is for crossing over, not snapping. A snapped
-window dragged away gets its size from before the snap back.
+    corners             quarters                bottom edge   bottom half
+on every monitor, edges shared with another monitor included (the pointer snaps
+within EDGE px of the edge on this side; going on crosses over). A snapped window
+dragged away gets its size from before the snap back.
 
 Hyprland raises no event for a move, so this polls while the button is down: the
 focused window and the pointer, read straight from Hyprland's socket (about a
@@ -56,23 +57,23 @@ def hj(cmd):
 
 def zone(px, py, mons, pad):
     """The snap rectangle (inside the border) for the pointer at px, py, or None."""
-    def open_at(x, y):
-        return not any(m["x"] <= x < m["x"] + m["w"] and m["y"] <= y < m["y"] + m["h"] for m in mons)
     for m in mons:
         if not (m["x"] <= px < m["x"] + m["w"] and m["y"] <= py < m["y"] + m["h"]):
             continue
-        L = px - m["x"] < EDGE and open_at(m["x"] - 1, py)
-        R = m["x"] + m["w"] - px <= EDGE and open_at(m["x"] + m["w"], py)
-        T = py - m["y"] < EDGE and open_at(px, m["y"] - 1)
+        L = px - m["x"] < EDGE
+        R = m["x"] + m["w"] - px <= EDGE
+        T = py - m["y"] < EDGE
+        B = m["y"] + m["h"] - py <= EDGE
         nt, nb = py - m["y"] < m["h"] * CORNER, m["y"] + m["h"] - py <= m["h"] * CORNER
         nl, nr = px - m["x"] < m["w"] * CORNER, m["x"] + m["w"] - px <= m["w"] * CORNER
         if (L and nt) or (T and nl):  f = (0, 0, .5, .5)
         elif (R and nt) or (T and nr): f = (.5, 0, .5, .5)
-        elif L and nb:                 f = (0, .5, .5, .5)
-        elif R and nb:                 f = (.5, .5, .5, .5)
+        elif (L and nb) or (B and nl): f = (0, .5, .5, .5)
+        elif (R and nb) or (B and nr): f = (.5, .5, .5, .5)
         elif L:                        f = (0, 0, .5, 1)
         elif R:                        f = (.5, 0, .5, 1)
         elif T:                        f = (0, 0, 1, 1)
+        elif B:                        f = (0, .5, 1, .5)
         else:
             return None
         wx, wy, ww, wh = m["wx"], m["wy"], m["ww"], m["wh"]

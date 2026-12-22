@@ -198,7 +198,11 @@ on the monitor it was dropped on, and focuses the window there (pointer kept sti
 
 Mouse: **`super + drag`** moves (a tiled window drops where the pointer is),
 **`super + right drag`** resizes, and **dragging a window's border** resizes too
-(`resize_on_border`). Floating windows dragged to a screen edge snap (`snap.sh`).
+(`resize_on_border`). Floating windows dragged to a screen edge snap, on every
+monitor and every edge (shared ones too; going on past the edge crosses over), with a
+preview: left / right half, top = maximize, bottom = bottom half, corners = quarters;
+dragged away, a snapped window gets its old size back (`snap.sh` → `snap.py`; zones in
+logical pixels, so any resolution, scale or aspect ratio).
 
 Other parts of the old session:
 - **plank** is X11-only, so `config/quickshell/Dock.qml` replaces it with the
