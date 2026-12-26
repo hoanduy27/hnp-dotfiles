@@ -8,9 +8,12 @@ import qs.services
 // click-left = the window overview (as a Super tap; was show-apps.sh, rofi's window
 // list), click-right = alacritty,
 // scroll-up/down = previous/next desktop (wm-left.sh / wm-right.sh).
+// clicks: false = scroll only, under the pills in their own windows (StatusPills, the
+// media pill), where a stray click between pills shouldn't open anything.
 MouseArea {
+    property bool clicks: true
     anchors.fill: parent
-    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    acceptedButtons: clicks ? Qt.LeftButton | Qt.RightButton : Qt.NoButton
     onClicked: (ev) => {
         if (ev.button === Qt.LeftButton)
             Overview.toggle();

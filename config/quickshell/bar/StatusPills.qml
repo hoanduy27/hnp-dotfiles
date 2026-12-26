@@ -33,6 +33,9 @@ PanelWindow {
     WlrLayershell.namespace: "hnp-bar"
     mask: Region { item: row }
 
+    // the pills pass scrolls on (Module.qml): previous / next desktop, as on the bar
+    BarArea { clicks: false }
+
     Row {
         id: row
         anchors.horizontalCenter: parent.horizontalCenter

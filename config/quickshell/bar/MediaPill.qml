@@ -49,6 +49,9 @@ Scope {
         exclusiveZone: 18                  // + bottom margin 1 = 19 px reserved
         WlrLayershell.namespace: "hnp-bar"
 
+      // scrolls the pills pass on (Module.qml; volume keeps its own): previous / next desktop
+      BarArea { clicks: false }
+
       Row {
         id: group
         height: parent.height
