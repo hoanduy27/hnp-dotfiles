@@ -33,13 +33,18 @@ Singleton {
         command: ["sh", "-c", "mkdir -p ~/.local/state/hnp; command -v gammastep"]
         onExited: (code) => { root.available = code === 0; apply.restart(); }
     }
-    // dragging the slider restarts gammastep at most every 150 ms
+    // dragging the slider restarts gammastep at most every 150 ms. The new one waits until
+    // no other gammastep runs: Hyprland (0.53) refuses a second gamma client for a screen and
+    // then keeps that refusal for good, so one overlap leaves night light dead until
+    // Hyprland restarts.
     Timer {
         id: apply
         interval: 150
         onTriggered: {
             gs.running = false;
-            gs.command = Theme.daemon(["gammastep", "-m", "wayland", "-P", "-O", String(root.temperature)]);
+            gs.command = Theme.daemon(["sh", "-c",
+                'while pgrep -x gammastep >/dev/null; do sleep 0.05; done; exec gammastep -m wayland -P -O "$1"',
+                "sh", String(root.temperature)]);
             gs.running = root.on && root.available;
         }
     }
