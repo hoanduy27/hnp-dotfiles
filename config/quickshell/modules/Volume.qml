@@ -9,7 +9,11 @@ Module {
     property real size: 9
     property bool vertical: false
     padding: vertical ? 2 : 0     // horizontal: the end padding is drawn below, see the tail
-    color: Audio.muted ? Theme.disabled : Theme.background
+    // vertical: one block. horizontal: a meter, teal (grey when muted) from the left as far
+    // as the volume goes (100 % = the whole pill), the dB segment's dark green after it
+    color: !vertical ? "transparent" : Audio.muted ? Theme.disabled : Theme.background
+    readonly property real fill: Math.max(0, Math.min(1, Audio.percent / 100))
+    readonly property color track: "#1a2e1a"
     readonly property var ramp: ["󰕿 ppp", "󰕿 pp", "󰖀 p", "󰖀 mp", "󰕾 mf", "󰕾 󰀦f", "󰕾 󰀦ff", "󰕾 󰀦fff", "󰕾 󰀦󱐋fff\uf043"]
     // config_vertical: "󰽯<dB> <ramp>", 8 text-only steps, red from step 5, muted = "󰝟"
     readonly property var vramp: ["ppp", "pp", "p", "mp", "mf", "f", "󰀦ff", "󰀦fff"]
@@ -31,11 +35,20 @@ Module {
                : "󰽯" + Audio.decibels + " dB %{B#1a2e1a} %{F#ffffff} "
                  + (root.rampColor ? "%{F" + root.rampColor + "}" : "") + root.vramp[root.level] + "%{F-}")
             : Audio.muted
-            ? "󰝟 %{B#1a2e1a} %{F#ffffff} a silent voice [" + Audio.decibels + " dB] "
-            : (root.rampColor ? "%{F" + root.rampColor + "}" : "") + root.ramp[root.level] + "%{F-} %{B#1a2e1a} %{F#ffffff} "
+            ? "󰝟  %{F#ffffff} a silent voice [" + Audio.decibels + " dB] "
+            : (root.rampColor ? "%{F" + root.rampColor + "}" : "") + root.ramp[root.level] + "%{F-}  %{F#ffffff} "
               + Audio.decibels + " dB"
     }
-    // the right padding takes the dB segment's colour, so it doesn't end in a strip of the
-    // pill's own background
-    Rectangle { visible: !root.vertical; width: 2 * Theme.padUnit; height: root.height; color: "#1a2e1a" }
+    Item { visible: !root.vertical; width: 2 * Theme.padUnit; height: 1 }
+    // the meter, under the text (negative z draws below the module's own row)
+    Rectangle {
+        parent: root; z: -1; visible: !root.vertical
+        width: Math.round(root.width * root.fill); height: root.height
+        color: Audio.muted ? Theme.disabled : Theme.background
+    }
+    Rectangle {
+        parent: root; z: -1; visible: !root.vertical
+        x: Math.round(root.width * root.fill); width: root.width - x; height: root.height
+        color: root.track
+    }
 }
