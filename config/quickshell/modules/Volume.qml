@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs
+import qs.popups
 import qs.services
 
 // internal/pulseaudio, use-ui-max, interval 2 (scroll step), dB label
@@ -8,6 +9,7 @@ Module {
     id: root
     property real size: 9
     property bool vertical: false
+    property bool popupAbove: true  // the card opens upwards (bottom bar) or downwards (top)
     padding: vertical ? 2 : 0     // horizontal: the end padding is drawn below, see the tail
     // vertical: one block. horizontal: a meter over 0..Audio.max (150 %): teal up to the
     // volume, or to the 100 % mark and then orange past it; grey when muted; the dB
@@ -26,8 +28,10 @@ Module {
                                           : Math.min(8, Math.floor(Audio.percent * 9 / 100))
     readonly property string rampColor: vertical ? (level >= 5 ? "#df4545" : "")
                                       : level >= 6 ? "#df4545" : level >= 4 ? "#fffb00" : ""
-    leftAction: () => Audio.toggleMute()
-    rightAction: () => Quickshell.execDetached(["pavucontrol"])
+    // click = the sound card (popups/VolumeCard.qml), right-click = mute, middle = pavucontrol
+    leftAction: () => card.open = !card.open
+    rightAction: () => Audio.toggleMute()
+    middleAction: () => Quickshell.execDetached(["pavucontrol"])
     scrollUpAction: () => Audio.setVolume("2%+")
     scrollDownAction: () => Audio.setVolume("2%-")
     Item { visible: !root.vertical; width: 2 * Theme.padUnit; height: 1 }
@@ -58,5 +62,17 @@ Module {
         parent: root; z: -1; visible: !root.vertical
         x: Math.round(root.width * root.fill); width: root.width - x; height: root.height
         color: root.track
+    }
+
+    BarPopup {
+        id: card
+        target: root
+        above: root.popupAbove
+        cardWidth: 360
+        VolumeCard {
+            x: card.pad; y: card.pad
+            shown: card.open
+            onOpenPavucontrol: { card.open = false; Quickshell.execDetached(["pavucontrol"]); }
+        }
     }
 }
