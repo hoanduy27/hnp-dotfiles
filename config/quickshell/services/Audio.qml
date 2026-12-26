@@ -11,8 +11,10 @@ Singleton {
     property string decibels: "-inf"
     property bool muted: false
 
-    function setVolume(delta: string): void {
-        Quickshell.execDetached(["pactl", "set-sink-volume", "@DEFAULT_SINK@", delta]);
+    readonly property int max: 150      // pavucontrol's slider end; raising stops here
+    // step: "2%+" / "2%-" (wpctl caps a raise at max; pactl +N% had no limit)
+    function setVolume(step: string): void {
+        Quickshell.execDetached(["wpctl", "set-volume", "-l", String(root.max / 100), "@DEFAULT_AUDIO_SINK@", step]);
     }
     function toggleMute(): void {
         Quickshell.execDetached(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"]);
