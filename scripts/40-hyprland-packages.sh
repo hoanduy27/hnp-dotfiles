@@ -9,6 +9,7 @@ APT_PKGS=(
   hyprlock hypridle hyprpolkitagent
   # wayland replacements for scrot/maim/slop/xclip
   grim slurp wl-clipboard cliphist
+  hyprpicker   # freezes the screen while selecting a region screenshot (open popups stay in it)
   # tools the bar, keybindings and popups call
   jq yad alacritty kitty rofi dunst cava playerctl brightnessctl imagemagick
   pulseaudio-utils pavucontrol htop network-manager bluez conky-all
