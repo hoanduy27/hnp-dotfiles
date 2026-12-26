@@ -12,7 +12,7 @@ import qs
 Column {
     id: root
     property bool shown: false              // the card is open: track nodes and meter only then
-    property string tab: "playback"
+    property string tab: "output"          // the first tab
     signal openPavucontrol
     // Playback / Recording show how many apps are in them, e.g. "Recording 1"
     width: 396                              // 4 tabs of 98 px: "Output Devices" needs 92
@@ -51,10 +51,10 @@ Column {
     Segmented {
         selected: root.tab
         model: [
-            { value: "playback", label: "Playback" + (root.playback.length ? " " + root.playback.length : "") },
-            { value: "recording", label: "Recording" + (root.recording.length ? " " + root.recording.length : "") },
             { value: "output", label: "Output Devices" },
-            { value: "input", label: "Input Devices" }
+            { value: "input", label: "Input Devices" },
+            { value: "playback", label: "Playback" + (root.playback.length ? " " + root.playback.length : "") },
+            { value: "recording", label: "Recording" + (root.recording.length ? " " + root.recording.length : "") }
         ]
         onPicked: (v) => root.tab = v
     }
