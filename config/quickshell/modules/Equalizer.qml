@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.services
 
-// cava.sh's bars (▁..█, one character per band) drawn as rounded columns.
+// cava's bars (services/Cava.qml) drawn as rounded columns.
 Row {
     id: root
     property real barWidth: 2
@@ -12,16 +12,8 @@ Row {
     spacing: 1
     height: maxHeight
 
-    readonly property string levels: "▁▂▃▄▅▆▇█"
-    readonly property var values: {
-        const s = (Feeds.cava || "").replace(/%\{[^}]*\}/g, "");
-        const out = [];
-        for (const ch of s) {
-            const i = levels.indexOf(ch);
-            if (i >= 0) out.push((i + 1) / levels.length);
-        }
-        return out.length ? out : [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
-    }
+    // services/Cava.qml's levels (0..1); flat bars while nothing plays
+    readonly property var values: Cava.values.length ? Cava.values : Array(Cava.bars).fill(1 / (Cava.range + 1))
 
     Repeater {
         model: root.values.length

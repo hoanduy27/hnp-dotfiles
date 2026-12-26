@@ -52,7 +52,7 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 | resources | top right, ending at 95 %; keeps its widest width | backlight (click: brightness card: brightness, blue light filter on/off + strength 6500–2500 K via gammastep) · memory (GiB) · cpu · filesystem · battery (click: battery card like GNOME's Power panel: Battery mode on battery / plugged in, Efficient / Balanced / Optimized = low-power / balanced / performance; Maximize Charge or Preserve Battery Health (their descriptions behind an (i) button), and where charging stops: 60–90 % (charging again 5 % below) or Custom: stop at 50–100 %, charge again below any lower value) · power |
 | volume + media | bottom, the pair centred at 75 % (halfway between the middle and the right edge), 6 px apart; 19 px stay reserved at the bottom so windows don't jump when players come and go; the media card opens above its pill | volume (click: sound card, Output Devices / Input Devices / Playback / Recording tabs, as in pavucontrol, volumes to 150 %; right-click: mute; middle: pavucontrol) · media pill (see below; hidden with no player) |
 
-The polybar `custom/script` modules (`cava.sh`, power menu, calendar) are reused
+The equalizer reads cava directly (`services/Cava.qml`: one cava for the media pill and the media card, running only while a player plays). The polybar `custom/script` modules (power menu, calendar) are reused
 as they are from `config/quickshell/scripts`. Their `%{F..}`/`%{B..}` colour
 tags are rendered by `modules/PolybarText.qml`. Like polybar, the bar redraws
 at once: no width, colour or hover animations. The dock's hover is plank's: the
