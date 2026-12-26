@@ -8,8 +8,9 @@ import qs.popups
 import qs.services
 
 // Media overview pill (top right) and its details card, per monitor.
-//   pill (bottom, after the volume pill; the pair centred at 75 %): [player logo + equalizer  Title - Artist]  󰒮 󰐊 󰒭
-//         clicking the logo / equalizer / title toggles the card (as ctrl+alt+m does)
+//   pill (bottom, after the volume pill; the pair centred at 75 %): [player logo + equalizer] [Artist] [Title]  󰒮 󰐊 󰒭
+//         logo, equalizer and artist on a darker segment; clicking the logo / equalizer / artist / title
+//         toggles the card (as ctrl+alt+m does)
 //   card: player name, cover, title, artist, position + seek bar, loop / prev / play /
 //         next / shuffle, and the equalizer at the bottom. The cover and the title jump to
 //         the player's window. Esc or a click outside closes it; Space plays/pauses,
@@ -24,11 +25,14 @@ Scope {
     readonly property bool cardShown: Popups.media && Popups.mediaScreen === modelData.name
     readonly property int edge: Math.round(modelData.width * 0.05)   // mirrors hdbar-left's 5 %
 
+    readonly property color dark: "#1a2e1a"     // logo, equalizer and artist (as volume's dB part)
     function clip(s: string, n: int): string { return s.length > n ? s.slice(0, n) + "..." : s; }
 
     // bottom edge: [volume] [media], centred at 75 % (halfway between the middle and the
     // right edge). mediaX: where the media pill starts inside the group
-    readonly property real pillLeft: Math.round(modelData.width * 0.75 - group.implicitWidth / 2)
+    // ending at 95 % at most, like the top-right part (a narrow screen has no room past it)
+    readonly property real pillLeft: Math.round(Math.min(modelData.width * 0.75 - group.implicitWidth / 2,
+                                                         modelData.width * 0.95 - group.implicitWidth))
     readonly property real mediaX: mediaPill.visible ? mediaPill.x : 0
 
     PanelWindow {
@@ -61,8 +65,10 @@ Scope {
             Row {
                 id: row
                 height: parent.height
+                // player logo + equalizer, then the artist: one darker segment (the volume
+                // pill's dark green); the title on the usual teal
                 Module {
-                    color: Theme.background
+                    color: scope.dark
                     padding: 2
                     leftAction: () => Popups.toggleMedia(scope.modelData.name)
                     Image {
@@ -77,8 +83,20 @@ Scope {
                         anchors.verticalCenter: parent.verticalCenter
                         maxHeight: 11
                     }
-                    Item { width: 6; height: 1 }
-                    BarText { label: scope.clip(Player.title + " - " + Player.artist, 32) }
+                    Item { width: 2; height: 1 }
+                }
+                Module {
+                    visible: Player.artist !== ""
+                    color: scope.dark
+                    padding: 2
+                    leftAction: () => Popups.toggleMedia(scope.modelData.name)
+                    BarText { label: scope.clip(Player.artist, 18) }
+                }
+                Module {
+                    color: Theme.background
+                    padding: 2
+                    leftAction: () => Popups.toggleMedia(scope.modelData.name)
+                    BarText { label: scope.clip(Player.title, 28) }
                 }
                 Module {
                     color: Theme.background

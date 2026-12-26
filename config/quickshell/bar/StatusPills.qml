@@ -24,9 +24,10 @@ PanelWindow {
     property real holdWidth: 0
     readonly property real rowWidth: row.implicitWidth
     onRowWidthChanged: if (rowWidth > holdWidth) holdWidth = Math.ceil(rowWidth)
-    implicitWidth: Math.max(holdWidth, row.implicitWidth)
-    onImplicitWidthChanged: BarLayout.setPills(modelData.name, implicitWidth)
-    Component.onCompleted: BarLayout.setPills(modelData.name, implicitWidth)
+    readonly property real pillsWidth: Math.max(holdWidth, row.implicitWidth)
+    implicitWidth: pillsWidth
+    onPillsWidthChanged: BarLayout.setPills(modelData.name, pillsWidth)
+    Component.onCompleted: BarLayout.setPills(modelData.name, pillsWidth)
     implicitHeight: 18
     exclusionMode: ExclusionMode.Ignore   // hdbar-left already reserves the top edge
     WlrLayershell.namespace: "hnp-bar"

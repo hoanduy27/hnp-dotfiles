@@ -84,7 +84,7 @@ popups (menus) only fade, as Hyprland has no slide for them.
 
 A pill in the top-right corner (5 % from the edge, like hdbar-left on the other
 side) replaces cava and nowplaying in the bottom bar: player logo, the cava
-equalizer, `Title - Artist`, and previous / play-pause / next. Clicking the logo,
+equalizer, the artist (on a darker segment) then the title, and previous / play-pause / next. Clicking the logo,
 equalizer or title opens the details card under it (ctrl+alt+m opens it on the
 focused monitor): player name, cover, title and artist, position with a seek bar,
 loop / previous / play / next / shuffle, and the equalizer at the bottom. The
