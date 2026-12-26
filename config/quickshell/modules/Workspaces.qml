@@ -10,7 +10,6 @@ Row {
     id: root
     required property var screen
     property real size: 9
-    property bool vertical: false   // config_vertical: "%index%" labels, active "%index% | %nwin% 󱇛"
     height: parent ? parent.height : 18
 
     readonly property var monitor: Hyprland.monitorFor(screen)
@@ -30,23 +29,15 @@ Row {
             readonly property var ws: modelData.ws
             readonly property bool focused: ws !== null && root.monitor !== null && root.monitor.activeWorkspace === ws
             readonly property bool occupied: ws !== null && ws.toplevels.values.length > 0
-            color: !root.vertical ? Theme.background
-                 : cell.focused ? Theme.background
-                 : (cell.ws && cell.ws.urgent) ? Theme.ignore
-                 : cell.occupied ? Theme.white : Theme.ignore
+            color: Theme.background
             padding: 1
             leftAction: () => root.focusDesktop(cell.modelData.name)
 
             BarText {
                 id: glyph
                 size: root.size
-                label: root.vertical
-                      ? (cell.focused ? cell.modelData.index + " | " + (cell.ws ? cell.ws.toplevels.values.length : 0) + " 󱇛"
-                                      : String(cell.modelData.index))
-                      : cell.focused ? "󰮯" : (cell.ws && (cell.ws.urgent || cell.occupied)) ? "•" : "\ueefe"   // label-empty
-                color: root.vertical
-                      ? (cell.focused || (cell.ws && cell.ws.urgent) ? Theme.white : cell.occupied ? Theme.black : Theme.disabled)
-                      : (cell.focused || (cell.ws && (cell.ws.urgent || cell.occupied))) ? Theme.white : Theme.disabled
+                label: cell.focused ? "󰮯" : (cell.ws && (cell.ws.urgent || cell.occupied)) ? "•" : "\ueefe"   // label-empty
+                color: (cell.focused || (cell.ws && (cell.ws.urgent || cell.occupied))) ? Theme.white : Theme.disabled
             }
         }
     }

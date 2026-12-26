@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.modules
+import qs.services
 
 // [bar/hdbar-center]: top, offset-y 1, height 18, Tahoma 10.
 // modules-right = backlight memory cpu filesystem battery power (wlan: StatusPills.qml).
@@ -11,7 +12,6 @@ PanelWindow {
     id: bar
     required property var modelData
     screen: modelData
-    visible: modelData.width >= modelData.height   // portrait monitors get VTopBar/VBottomBar
     color: "transparent"
     anchors { top: true; right: true }
     margins { top: 1; right: Math.round(modelData.width * 0.05) }
@@ -21,6 +21,8 @@ PanelWindow {
     readonly property real rowWidth: modules.implicitWidth
     onRowWidthChanged: if (rowWidth > holdWidth) holdWidth = Math.ceil(rowWidth)
     implicitWidth: Math.max(1, holdWidth, modules.implicitWidth)
+    onImplicitWidthChanged: BarLayout.setRight(modelData.name, implicitWidth)   // the left part stops before it on narrow screens
+    Component.onCompleted: BarLayout.setRight(modelData.name, implicitWidth)
     implicitHeight: 18
     exclusionMode: ExclusionMode.Ignore   // hdbar-left already reserves the top edge
     WlrLayershell.namespace: "hnp-bar"

@@ -8,7 +8,6 @@ import qs.services
 Module {
     id: root
     property real size: 10
-    property bool vertical: false   // config_vertical: teal background, red text when low
     padding: 2
     readonly property int cap: Sys.batCap
     readonly property string mode: (Sys.batStatus === "Full" || cap >= 100) ? "full"
@@ -22,7 +21,7 @@ Module {
         : Math.min(ramp.length - 1, Math.floor((cap - 20) / 80 * (ramp.length - 2) + 1))
     property int frame: 0
     leftAction: () => card.open = !card.open
-    color: vertical ? Theme.background : mode === "full" || mode === "charging" ? Theme.success
+    color: mode === "full" || mode === "charging" ? Theme.success
          : mode === "low" ? Theme.urgent : Theme.background
 
     Timer {
@@ -31,7 +30,7 @@ Module {
     }
     BarText {
         size: root.size
-        color: root.vertical && root.mode === "low" ? Theme.urgent : Theme.white
+        color: Theme.white
         label: root.mode === "full" ? "󱈏"
             : root.mode === "charging" ? root.charging[root.frame] + " " + root.cap + "%"
             : root.mode === "low" ? "󱃌 " + root.cap + "%"

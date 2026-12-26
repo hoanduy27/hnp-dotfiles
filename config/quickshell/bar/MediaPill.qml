@@ -14,12 +14,12 @@ import qs.services
 //         next / shuffle, and the equalizer at the bottom. The cover and the title jump to
 //         the player's window. Esc or a click outside closes it; Space plays/pauses,
 //         Left/Right seek 5 s, N/P next/previous.
-// Portrait monitors have no free top-right corner (their top bar spans the whole width):
-// they keep cava + nowplaying in the bottom bar, and the card opens in the corner.
+// On a narrow screen (services/BarLayout.qml) the wifi · bluetooth pills join this row,
+// on its left.
 Scope {
     id: scope
     required property var modelData
-    readonly property bool landscape: modelData.width >= modelData.height
+    readonly property bool compact: BarLayout.compact(modelData.name, modelData.width)
     readonly property var player: Player.player
     readonly property bool cardShown: Popups.media && Popups.mediaScreen === modelData.name
     readonly property int edge: Math.round(modelData.width * 0.05)   // mirrors hdbar-left's 5 %
@@ -34,7 +34,6 @@ Scope {
     PanelWindow {
         id: pill
         screen: scope.modelData
-        visible: scope.landscape
         color: "transparent"
         // the whole bottom edge, sized with margins (a corner anchor would drop the exclusive
         // zone). Mapped even with no player, so the reserved strip, and the windows above
@@ -108,7 +107,9 @@ Scope {
     // wifi · bluetooth, centred at the top
     StatusPills {
         modelData: scope.modelData
-        visible: scope.landscape
+        compact: scope.compact
+        // narrow screen: just left of volume + media, kept on the screen
+        bottomLeft: Math.max(4, scope.pillLeft - 6 - (BarLayout.pillsWidth[scope.modelData.name] ?? 0))
     }
 
     // a click outside the card (or any other popup) closes it; the pill stays clickable

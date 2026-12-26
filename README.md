@@ -52,8 +52,7 @@ Qt text the same order. The bars and the dock keep picom's 10 px corners and
 | resources | top right, ending at 95 %; keeps its widest width | backlight (click: brightness card: brightness, blue light filter on/off + strength 6500–2500 K via gammastep) · memory (GiB) · cpu · filesystem · battery (click: battery card like GNOME's Power panel: Battery mode on battery / plugged in, Efficient / Balanced / Optimized = low-power / balanced / performance; Maximize Charge or Preserve Battery Health (their descriptions behind an (i) button), and where charging stops: 60–90 % (charging again 5 % below) or Custom: stop at 50–100 %, charge again below any lower value) · power |
 | volume + media | bottom, the pair centred at 75 % (halfway between the middle and the right edge), 6 px apart; 19 px stay reserved at the bottom so windows don't jump when players come and go; the media card opens above its pill | volume (click: sound card, Output Devices / Input Devices / Playback / Recording tabs, as in pavucontrol, volumes to 150 %; right-click: mute; middle: pavucontrol) · media pill (see below; hidden with no player) |
 
-The polybar `custom/script` modules (`bluetooth.sh` on portrait bars, `cava.sh`,
-`player-mpris-simple.sh`, power menu, calendar) are reused
+The polybar `custom/script` modules (`cava.sh`, power menu, calendar) are reused
 as they are from `config/quickshell/scripts`. Their `%{F..}`/`%{B..}` colour
 tags are rendered by `modules/PolybarText.qml`. Like polybar, the bar redraws
 at once: no width, colour or hover animations. The dock's hover is plank's: the
@@ -91,8 +90,7 @@ focused monitor): player name, cover, title and artist, position with a seek bar
 loop / previous / play / next / shuffle, and the equalizer at the bottom. The
 cover and the title jump to the player's window. Esc or a click outside closes
 it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
-player doesn't support are greyed out. Portrait monitors keep cava and
-nowplaying in their bottom bar (their top bar spans the whole width).
+player doesn't support are greyed out.
 
 **Bluetooth and Wi-Fi cards.** Clicking the bar's bluetooth or wifi module opens a
 card (`popups/BluetoothCard.qml`, `popups/WifiCard.qml`, drawn by Quickshell from BlueZ
@@ -218,8 +216,11 @@ Other parts of the old session:
 - **plank** is X11-only, so `config/quickshell/Dock.qml` replaces it with the
   same settings: eDP-1, top, centered, autohide, 48 px icons, transparent
   theme, the plank launchers in plank's order plus running apps.
-- **Portrait monitors** get the `config_vertical` bars (`bar/VTopBar.qml`,
-  `bar/VBottomBar.qml`) with that file's module variants.
+- **Narrow screens** (portrait, small or scaled up) get the same bar, arranged by the
+  room it needs, not by orientation (`services/BarLayout.qml`): when the centred
+  wifi · bluetooth pills would hit the left part or the top-right part, they move to
+  the bottom, left of volume + media (their cards then open upwards), and the left part
+  grows up to the top-right part. polybar's `config_vertical` bars are gone.
 - **Bar input** works as polybar's X11 windows: the whole bar takes the pointer,
   its empty part runs the bar actions (left click the window overview, as a Super tap, right click
   alacritty, wheel previous/next desktop), and a click a module has no action
@@ -262,7 +263,7 @@ checked against bspwm's source and behaviour too. Mouse input went through
 `zwp_virtual_pointer_v1`: bar clicks and wheel, popups (calendar, power menu,
 htop, show-apps, media), the dock's reveal, menu and delays, and `super + drag`
 swaps on one monitor and across two. A second headless output covered hotplug,
-`^N` across monitors and portrait bars (monitor transform). Hyprland 0.53.3 crashes ("No pMonitor for new workspace") when its first
+`^N` across monitors and narrow screens (monitor transform). Hyprland 0.53.3 crashes ("No pMonitor for new workspace") when its first
 real output appears only after startup; on hardware the outputs are there from
 the start.
 
