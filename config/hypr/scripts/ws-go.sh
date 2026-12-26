@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ws-go.sh next|prev            next / previous desktop in use on the focused monitor, in
-#                               the bar's order (wraps; the empty slot is skipped)
+#                               the bar's order, the empty slot last (then it wraps)
 # ws-go.sh DESKTOP [MONITOR]    that desktop (number or name), made on MONITOR if new
 # The switch slides by the bar's order (desktop-nth.sh list): a later desktop comes in
 # from the top (the view moves down), an earlier one from the bottom (it moves up).
@@ -14,8 +14,8 @@ case "$1" in
     next|prev)
         read -r mon cur < <(hyprctl -j monitors | jq -r '.[] | select(.focused) | "\(.name) \(.activeWorkspace
             | if .id > 0 then (.id | tostring) else "name:" + .name end)"')
-        exists=$(hyprctl -j workspaces | jq -r '.[] | if .id > 0 then (.id | tostring) else "name:" + .name end')
-        mapfile -t mine < <("$d/desktop-nth.sh" list | awk -v m="$mon" '$2 == m { print $1 }' | grep -xF -f <(echo "$exists"))
+        # the list holds the monitor's desktops plus its empty slot (none while one is empty)
+        mapfile -t mine < <("$d/desktop-nth.sh" list | awk -v m="$mon" '$2 == m { print $1 }')
         [ ${#mine[@]} -gt 1 ] || exit 0
         ci=0; for i in "${!mine[@]}"; do [ "${mine[$i]}" = "$cur" ] && ci=$i; done
         if [ "$1" = next ]; then t=${mine[$(( (ci + 1) % ${#mine[@]} ))]}; a=top

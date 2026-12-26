@@ -13,7 +13,8 @@ order() {   # $1 = N (0: all)
           ($w | map(select(.monitor == $m.name))) as $mine
           | ($mine | map(select(.id > 0)) | sort_by(.id)) as $num
           | ($mine | map(select(.id <= 0)) | sort_by(.name)) as $named
-          | .out = [ ($num + $named)[] | {sel: (if .id > 0 then (.id | tostring) else "name:" + .name end), mon: $m.name} ]
+          # an empty numbered one is the slot being visited: it stays last, where it was shown
+          | .out = [ (($num | map(select(.windows > 0))) + $named + ($num | map(select(.windows == 0))))[] | {sel: (if .id > 0 then (.id | tostring) else "name:" + .name end), mon: $m.name} ]
           | if any($num[]; .windows == 0) then . else .out += [{sel: (.next | tostring), mon: $m.name}] | .next += 1 end;
           .out[]) ]
     | if $n == 0 then .[] else (.[$n - 1] // empty) end | "\(.sel) \(.mon)"'
