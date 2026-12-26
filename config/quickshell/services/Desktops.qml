@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import qs
 
 // Each monitor's desktops, from Hyprland's own workspaces (plain dwindle, no bspwm
 // emulation): numbered ones in order, then named ones (web, gimp), then one empty
@@ -38,11 +39,11 @@ Singleton {
     function selector(name: string): string {
         return /^[0-9]+$/.test(name) ? name : "name:" + name;
     }
-    // go to a desktop; one Hyprland has not made yet is made on its monitor
+    // go to a desktop (made on its monitor if new), sliding by the bar's order (ws-go.sh)
     function focus(name: string): void {
+        const args = [Theme.hyprScripts + "/ws-go.sh", name];
         const mon = root.monitorOf(name);
-        Quickshell.execDetached(["sh", "-c",
-            (mon ? "hyprctl dispatch focusmonitor \"$1\" >/dev/null; " : "") + "hyprctl dispatch workspace \"$2\" >/dev/null",
-            "sh", mon, root.selector(name)]);
+        if (mon) args.push(mon);
+        Quickshell.execDetached(args);
     }
 }

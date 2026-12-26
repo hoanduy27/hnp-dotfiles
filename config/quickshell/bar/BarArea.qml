@@ -17,5 +17,5 @@ MouseArea {
         else
             Quickshell.execDetached(["alacritty"]);
     }
-    onWheel: (ev) => Hyprland.dispatch("workspace " + (ev.angleDelta.y > 0 ? "m-1" : "m+1"))   // previous / next desktop in use
+    onWheel: (ev) => Quickshell.execDetached([Theme.hyprScripts + "/ws-go.sh", ev.angleDelta.y > 0 ? "prev" : "next"])   // previous / next desktop in use
 }

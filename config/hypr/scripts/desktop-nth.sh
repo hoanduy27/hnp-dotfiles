@@ -2,11 +2,11 @@
 # desktop-nth.sh focus|move N   super + N / super + shift + N: the Nth desktop as the bar
 # shows them: monitors left to right; on each, numbered workspaces in order, named ones,
 # then one empty slot numbered after all (same as quickshell/services/Desktops.qml).
-# move sends the focused window there and stays (bspc node -d). show prints the target.
-# No state kept.
+# move sends the focused window there and stays (bspc node -d). show prints the target,
+# list every desktop in that order ("SELECTOR MONITOR" lines). No state kept.
 mode="$1"; n="$2"
-read -r sel mon < <(
-  jq -rn --argjson ws "$(hyprctl -j workspaces)" --argjson mons "$(hyprctl -j monitors)" --argjson n "$n" '
+order() {   # $1 = N (0: all)
+  jq -rn --argjson ws "$(hyprctl -j workspaces)" --argjson mons "$(hyprctl -j monitors)" --argjson n "$1" '
     ($ws | map(select((.name | startswith("special:")) | not))) as $w
     | ([0] + [$w[] | select(.id > 0) | .id] | max + 1) as $next
     | [ foreach ($mons | sort_by(.x))[] as $m ({next: $next, out: []};
@@ -16,7 +16,10 @@ read -r sel mon < <(
           | .out = [ ($num + $named)[] | {sel: (if .id > 0 then (.id | tostring) else "name:" + .name end), mon: $m.name} ]
           | if any($num[]; .windows == 0) then . else .out += [{sel: (.next | tostring), mon: $m.name}] | .next += 1 end;
           .out[]) ]
-    | .[$n - 1] // empty | "\(.sel) \(.mon)"')
+    | if $n == 0 then .[] else (.[$n - 1] // empty) end | "\(.sel) \(.mon)"'
+}
+[ "$mode" = list ] && { order 0; exit 0; }
+read -r sel mon < <(order "$n")
 [ -n "$sel" ] || exit 0       # no such desktop: nothing (as bspwm)
 if [ "$mode" = show ]; then
     echo "$sel $mon"
@@ -24,5 +27,5 @@ elif [ "$mode" = move ]; then
     a=$(hyprctl -j activewindow | jq -r '.address // empty'); [ -n "$a" ] || exit 0
     exec "$(dirname "$0")/send-to.sh" "$a" "${sel#name:}" "$mon"
 else
-    hyprctl --batch "dispatch focusmonitor $mon; dispatch workspace $sel" >/dev/null
+    exec "$(dirname "$0")/ws-go.sh" "${sel#name:}" "$mon"     # slides by the bar's order
 fi

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs
 
 // Window overview (tap super): open/closed state, selection, drag and drop. Each
 // monitor's desktops come from Desktops.qml (Hyprland's workspaces).
@@ -200,8 +201,7 @@ Singleton {
                                          "hyprctl", "dispatch", "focuswindow", "address:0x" + root.pendingWin]);
             else if (root.pendingWin) Hyprland.dispatch("focuswindow address:0x" + root.pendingWin);
             else if (root.pendingDesk)
-                Quickshell.execDetached(["sh", "-c", "hyprctl dispatch focusmonitor \"$1\" >/dev/null && hyprctl dispatch workspace \"$2\" >/dev/null",
-                                         "sh", root.pendingMon, Desktops.selector(root.pendingDesk)]);
+                Quickshell.execDetached([Theme.hyprScripts + "/ws-go.sh", root.pendingDesk].concat(root.pendingMon ? [root.pendingMon] : []));
         }
     }
 

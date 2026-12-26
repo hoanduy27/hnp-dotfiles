@@ -171,7 +171,7 @@ PanelWindow {
             acc += wheel.angleDelta.y;
             if (Math.abs(acc) < 120) return;
             // wheel down = next desktop, up = previous (super + scroll)
-            root.onMonitor("hyprctl dispatch workspace " + (acc < 0 ? "m+1" : "m-1"));
+            root.onMonitor(root.scripts + "/ws-go.sh " + (acc < 0 ? "next" : "prev"));
             acc = 0;
         }
     }
