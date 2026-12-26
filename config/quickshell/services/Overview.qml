@@ -100,7 +100,7 @@ Singleton {
     property string selMon: ""
     property string selDesk: ""
     property string selWin: ""           // address (hex, no 0x); "" = the desktop itself
-    property var grids: ({})             // monitor -> { list: [desktop names], cols, x }
+    property var grids: ({})             // monitor -> { list: [desktop names], cols, x, y }
     function setGrid(mon: string, g: var): void {
         const n = Object.assign({}, root.grids); n[mon] = g; root.grids = n;
     }
@@ -119,7 +119,7 @@ Singleton {
         if (nc >= 0 && nc < g.cols && j < g.list.length) { root.selDesk = g.list[j]; return; }
         // past the edge: the monitor on that side, same row, its nearest column
         const mons = Object.keys(root.grids).filter(m => root.grids[m].list.length)
-            .sort((a, b) => root.grids[a].x - root.grids[b].x);
+            .sort((a, b) => root.grids[a].x - root.grids[b].x || root.grids[a].y - root.grids[b].y);
         const other = mons[mons.indexOf(root.selMon) + dx];
         if (!other) return;
         const o = root.grids[other], orow = Math.min(row, Math.ceil(o.list.length / o.cols) - 1);

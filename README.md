@@ -118,16 +118,13 @@ IPC: `qs ipc call media toggle|open|close`, `qs ipc call wallpaper random`.
 
 ### Displays
 
-Settings menu → **Displays** (`hypr/scripts/displays.sh`) opens **nwg-displays**: drag the
-screens, set mode, scale, rotation, then Apply (it reverts after 10 s unless kept). Its
-`~/.config/hypr/monitors.conf` (machine-local, sourced by `hyprland.conf`) names displays
-by description, so each monitor keeps its place whichever port it is on. When the window
-closes, `display-save.py` saves the layout on screen as a **kanshi** profile for exactly
-the displays connected (`config/kanshi/config`; the laptop panel by port, others by
-make, model and serial). kanshi (started by `hyprland.conf`) re-applies that profile
-whenever the same set is plugged in, like Windows. A set with no profile gets the
-default: the laptop panel primary, every other display to its left.
-`display-save.py --print` shows the profile for the current displays without saving.
+Settings menu → **Displays** opens **nwg-displays**: drag the screens, set mode, scale,
+rotation, then Apply (it reverts after 10 s unless kept). It writes
+`~/.config/hypr/monitors.conf` (machine-local, sourced by `hyprland.conf`) with one rule
+per display by description (make, model, serial: `use-desc` in its config), so each
+monitor keeps its place whichever port it is on, and Hyprland applies it on every plug-in
+and reload. There is one layout, not one per set of displays: a display with no rule
+goes to the left of the laptop panel.
 
 ### Input method
 

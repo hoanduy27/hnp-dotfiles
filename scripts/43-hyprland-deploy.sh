@@ -19,9 +19,6 @@ done
 # use display descriptions, not ports, in monitors.conf
 mkdir -p "$CFG/nwg-displays"
 [ -f "$CFG/nwg-displays/config" ] || echo '{ "use-desc": true }' > "$CFG/nwg-displays/config"
-# kanshi's layouts per set of displays (written by hypr/scripts/display-save.py)
-mkdir -p "$CFG/kanshi"
-link "$REPO_ROOT/config/kanshi/config" "$CFG/kanshi/config"
 [ -f "$CFG/hypr/gpu.conf" ] || { echo "# run scripts/42-hyprland-gpu.sh to fill this in" > "$CFG/hypr/gpu.conf"; warn "created empty $CFG/hypr/gpu.conf (run step 42)"; }
 
 link "$REPO_ROOT/config/quickshell" "$CFG/quickshell"
@@ -43,5 +40,5 @@ for f in config profile conf/classicui.conf conf/unicode.conf; do
     [ -e "$CFG/fcitx5/$f" ] || cp "$REPO_ROOT/config/fcitx5/$f" "$CFG/fcitx5/$f"
 done
 
-chmod +x "$REPO_ROOT"/config/hypr/scripts/*.sh "$REPO_ROOT"/config/hypr/scripts/*.py "$REPO_ROOT"/config/quickshell/scripts/*.sh
+chmod +x "$REPO_ROOT"/config/hypr/scripts/*.sh "$REPO_ROOT"/config/quickshell/scripts/*.sh
 ok "deploy complete — log out and pick 'Hyprland' in GDM"

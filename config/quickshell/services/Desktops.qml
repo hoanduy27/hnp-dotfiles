@@ -18,7 +18,7 @@ Singleton {
     // [{monitor, name}] for all monitors, left to right
     readonly property var all: {
         const wss = Hyprland.workspaces.values.filter(w => w.name && !w.name.startsWith("special:") && w.monitor);
-        const mons = Hyprland.monitors.values.slice().sort((a, b) => a.x - b.x);
+        const mons = Hyprland.monitors.values.slice().sort((a, b) => a.x - b.x || a.y - b.y);   // left to right, then top to bottom (stacked screens)
         let next = Math.max(0, ...wss.filter(w => w.id > 0).map(w => w.id)) + 1;
         const out = [];
         for (const m of mons) {

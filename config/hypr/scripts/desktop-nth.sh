@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # desktop-nth.sh focus|move N   super + N / super + shift + N: the Nth desktop as the bar
-# shows them: monitors left to right; on each, numbered workspaces in order, named ones,
+# shows them: monitors left to right (stacked ones top to bottom); on each, numbered workspaces in order, named ones,
 # then one empty slot numbered after all (same as quickshell/services/Desktops.qml).
 # move sends the focused window there and stays (bspc node -d). show prints the target,
 # list every desktop in that order ("SELECTOR MONITOR" lines). No state kept.
@@ -9,7 +9,7 @@ order() {   # $1 = N (0: all)
   jq -rn --argjson ws "$(hyprctl -j workspaces)" --argjson mons "$(hyprctl -j monitors)" --argjson n "$1" '
     ($ws | map(select((.name | startswith("special:")) | not))) as $w
     | ([0] + [$w[] | select(.id > 0) | .id] | max + 1) as $next
-    | [ foreach ($mons | sort_by(.x))[] as $m ({next: $next, out: []};
+    | [ foreach ($mons | sort_by(.x, .y))[] as $m ({next: $next, out: []};
           ($w | map(select(.monitor == $m.name))) as $mine
           | ($mine | map(select(.id > 0)) | sort_by(.id)) as $num
           | ($mine | map(select(.id <= 0)) | sort_by(.name)) as $named

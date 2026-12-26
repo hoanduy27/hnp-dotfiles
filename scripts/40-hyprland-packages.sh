@@ -12,7 +12,7 @@ APT_PKGS=(
   # tools the bar, keybindings and popups call
   jq yad alacritty kitty rofi dunst cava playerctl brightnessctl imagemagick
   pulseaudio-utils pavucontrol htop network-manager bluez conky-all
-  nwg-displays kanshi   # arrange displays; a layout per set of displays (settings → Displays)
+  nwg-displays   # arrange displays (settings → Displays), writes ~/.config/hypr/monitors.conf
   fonts-noto-cjk
   # input method on Wayland: fcitx5 speaks Hyprland's input-method protocol, ibus doesn't
   # (the X11 session keeps ibus). Same engines as the ibus setup: Unikey, Mozc, Bamboo

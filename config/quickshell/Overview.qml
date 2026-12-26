@@ -61,7 +61,7 @@ PanelWindow {
             Overview.dropOn = d && d.deskName !== undefined ? d.deskName : "";
         }
     }
-    readonly property var grid: ({ list: root.desktops, cols: area.cols, x: root.monX })
+    readonly property var grid: ({ list: root.desktops, cols: area.cols, x: root.monX, y: root.monY })
     onGridChanged: Overview.setGrid(root.monName, root.grid)
 
     function sendTo(win: var, name: string, mon: string): void { Overview.moveTo(win, name, mon); }
