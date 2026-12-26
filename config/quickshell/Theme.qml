@@ -34,6 +34,12 @@ Singleton {
     readonly property string hyprScripts: home + "/.config/hypr/scripts"
 
     // `alacritty --class polybar-popup -e ...` (floating, sticky 1080x640+420+250)
+    // Command line for a helper that runs as long as the shell (a Process that stays up):
+    // the kernel sends it SIGTERM when Quickshell exits, crashes or restarts. A reload stops
+    // Processes itself, but a whole new qs left them running (two gammasteps, old sysinfo /
+    // volume loops).
+    function daemon(cmd) { return ["setpriv", "--pdeathsig", "TERM"].concat(cmd); }
+
     function popupTerm(args, title) {     // title is optional
         // an optional title marks the window (initialTitle) for services/Popups.qml
         Quickshell.execDetached(["alacritty", "--class", "polybar-popup"]

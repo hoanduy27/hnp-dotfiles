@@ -22,7 +22,7 @@ Singleton {
 
     Process {
         running: true
-        command: [Theme.scripts + "/volume.sh"]
+        command: Theme.daemon([Theme.scripts + "/volume.sh"])
         stdout: SplitParser {
             onRead: (line) => {
                 const p = line.trim().split(" ");

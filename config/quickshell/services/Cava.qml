@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
+import qs
 
 // The equalizer's levels, read straight from cava (modules/Equalizer.qml draws them).
 // cava listens to the default output's monitor (what is playing) and prints a line of
@@ -38,9 +39,9 @@ Singleton {
         id: cava
         running: root.active && !root.restarting
         // the shell writes the config and becomes cava (exec), so stopping this stops cava;
-        // pdeathsig: cava goes with Quickshell even if Quickshell dies without stopping it
-        command: ["sh", "-c", 'printf "%s" "$1" > "$2" && exec setpriv --pdeathsig TERM cava -p "$2"',
-                  "sh", root.config, root.configPath]
+        // Theme.daemon: cava goes with Quickshell even if Quickshell dies without stopping it
+        command: Theme.daemon(["sh", "-c", 'printf "%s" "$1" > "$2" && exec cava -p "$2"',
+                               "sh", root.config, root.configPath])
         stdout: SplitParser {
             onRead: (line) => {
                 const n = line.split(";").filter(s => s !== "");

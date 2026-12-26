@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 // Blue light filter for the brightness card: gammastep holding a fixed colour
 // temperature (Wayland gamma ramps last only while it runs). strength 0..100 maps
@@ -38,7 +39,7 @@ Singleton {
         interval: 150
         onTriggered: {
             gs.running = false;
-            gs.command = ["gammastep", "-m", "wayland", "-P", "-O", String(root.temperature)];
+            gs.command = Theme.daemon(["gammastep", "-m", "wayland", "-P", "-O", String(root.temperature)]);
             gs.running = root.on && root.available;
         }
     }

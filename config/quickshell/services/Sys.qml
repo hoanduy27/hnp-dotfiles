@@ -23,7 +23,7 @@ Singleton {
 
     Process {
         running: true
-        command: [Theme.scripts + "/sysinfo.sh"]
+        command: Theme.daemon([Theme.scripts + "/sysinfo.sh"])
         stdout: SplitParser {
             onRead: (line) => {
                 try {
