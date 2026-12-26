@@ -106,30 +106,21 @@ Rectangle {
         Column {
             width: parent.width
             spacing: 1
-            Text {
+            // long ones slide (Marquee.qml)
+            Marquee {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
                 text: Player.title
                 color: Theme.white
-                font.family: Theme.font
-                font.pointSize: 13
-                font.bold: true
-                MouseArea {
-                    anchors.centerIn: parent
-                    width: Math.min(parent.implicitWidth, parent.width); height: parent.height
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { Player.raise(); Popups.media = false; }
-                }
+                pointSize: 13
+                bold: true
+                clickable: true
+                onClicked: { Player.raise(); Popups.media = false; }
             }
-            Text {
+            Marquee {
                 width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
                 text: Player.artist
                 color: Theme.foreground
-                font.family: Theme.font
-                font.pointSize: 10
+                pointSize: 10
             }
         }
 

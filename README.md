@@ -88,7 +88,7 @@ equalizer, the artist (on a darker segment) then the title, and previous / play-
 equalizer or title opens the details card under it (ctrl+alt+m opens it on the
 focused monitor): player name, cover, title and artist, position with a seek bar,
 loop / previous / play / next / shuffle, and the equalizer at the bottom. The
-cover and the title jump to the player's window. Esc or a click outside closes
+cover and the title jump to the player's window. A title or artist too long for the card slides (`popups/Marquee.qml`). Esc or a click outside closes
 it; Space plays/pauses, Left/Right seek 5 s, N/P next/previous. Controls the
 player doesn't support are greyed out.
 
