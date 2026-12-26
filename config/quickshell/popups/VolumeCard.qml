@@ -6,7 +6,7 @@ import qs
 // Sound card (bar volume pill), pavucontrol's main tabs in a popup:
 //   Playback  apps playing: volume, mute, which output they use
 //   Recording apps recording: the same, with inputs
-//   Output / Input  devices: volume, mute, the default one
+//   Output Devices / Input Devices: volume, mute, the default one
 // Volumes go to 150 %, like pavucontrol. Its Configuration tab (card profiles) is left
 // to pavucontrol itself, one click away at the bottom.
 Column {
@@ -14,7 +14,8 @@ Column {
     property bool shown: false              // the card is open: track nodes and meter only then
     property string tab: "playback"
     signal openPavucontrol
-    width: 336
+    // Playback / Recording show how many apps are in them, e.g. "Recording 1"
+    width: 396                              // 4 tabs of 98 px: "Output Devices" needs 92
     spacing: 6
 
     // lazy, like the bluetooth / wifi cards: header first, rows right after
@@ -52,8 +53,8 @@ Column {
         model: [
             { value: "playback", label: "Playback" + (root.playback.length ? " " + root.playback.length : "") },
             { value: "recording", label: "Recording" + (root.recording.length ? " " + root.recording.length : "") },
-            { value: "output", label: "Output" },
-            { value: "input", label: "Input" }
+            { value: "output", label: "Output Devices" },
+            { value: "input", label: "Input Devices" }
         ]
         onPicked: (v) => root.tab = v
     }

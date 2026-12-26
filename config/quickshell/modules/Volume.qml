@@ -68,7 +68,7 @@ Module {
         id: card
         target: root
         above: root.popupAbove
-        cardWidth: 360
+        cardWidth: 420
         VolumeCard {
             x: card.pad; y: card.pad
             shown: card.open
