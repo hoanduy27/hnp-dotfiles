@@ -71,7 +71,7 @@ first script, so `open`/`close` are the slides and the last entry only adds
 | open/show: `slide-in` up, 0.3 s, `cubic-bezier(0.24,0.64,0.79,0.98)` | `windowsIn`/`layersIn` `slide top`, same curve and time |
 | close/hide: `slide-out` down, 0.5 s, `cubic-bezier(0.21,0.02,0.76,0.36)` | `windowsOut`/`layersOut` `slide bottom`, same curve and time |
 | `geometry-change` 0.3 s, `cubic-bezier(0.07,0.65,0,1)` | `windowsMove` |
-| desktop switch (bspwm unmaps: hide on the old windows, show on the new) | `workspacesOut`/`workspacesIn` `slide`: a later desktop slides in from the right, an earlier one from the left (by workspace number), 0.5 s / 0.3 s |
+| desktop switch (bspwm unmaps: hide on the old windows, show on the new) | `workspacesOut`/`workspacesIn` `slidevert`: a later desktop slides in from the bottom, an earlier one from the top (by workspace number), 0.5 s / 0.3 s |
 | opacity-rule focus change: linear fade, `fade-delta 5` | `fadeSwitch` 0.17 s, linear |
 
 Every X window got these: polybar, plank, rofi, dunst, the presel feedback, GTK
