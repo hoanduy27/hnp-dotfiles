@@ -1,0 +1,7 @@
+# kanshi: one display layout per set of connected displays, applied when that set is
+# plugged in. Written by hypr/scripts/display-save.py (settings menu -> Displays).
+
+profile laptop+viewsonic-va2732-fhd {
+    output "ViewSonic Corporation VA2732-FHD W5P211061066" enable mode 1920x1080@60.000Hz position 0,0 scale 1 transform normal
+    output eDP-1 enable mode 1920x1080@60.001Hz position 1920,0 scale 1 transform normal
+}

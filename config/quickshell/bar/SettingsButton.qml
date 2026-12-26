@@ -37,6 +37,10 @@ IconButton {
                 onClicked: { menu.open = false; Wallpapers.random(); }
             }
             CardRow {
+                icon: "󰍺"; title: "Displays"; subtitle: "Arrange screens, remembered per set of displays"
+                onClicked: { menu.open = false; Quickshell.execDetached([Theme.hyprScripts + "/displays.sh"]); }
+            }
+            CardRow {
                 icon: "󰍹"; title: "Screen"; subtitle: "Dim, lock, screen off, suspend"
                 onClicked: { menu.open = false; screen.open = true; }
             }
